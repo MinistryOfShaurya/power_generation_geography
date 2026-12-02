@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/banner.png" alt="US power plants in 1970 and 2025" width="900">
+  <img src="assets/generation_sprawl.gif" alt="US power plants 1950–2025, coloured by distance to the nearest city, and the growing gap between plants and people" width="900">
 </p>
 
 <p align="center"><em>Replication code and data for measuring how far US electricity generation sits from the people it serves, every decade from 1950 to 2025, using the tools transport geographers built for logistics sprawl.</em></p>
@@ -161,6 +161,7 @@ Cleans the raw files into `data_processed/`.
 |---|---|
 | `07_figures.py` | `figures/fig*.png` and `.pdf` |
 | `14_supplement_figures.py` | `figures/supp/` (map atlas) and the remaining paper figures |
+| `08_readme_animation.py` | `assets/generation_sprawl.gif`, the animation at the top of this page (last frame also as `.png`) |
 
 ### Where each figure and table in the paper comes from
 
@@ -218,14 +219,14 @@ All result files are in `results/`. `figures/supp/` also holds regional close-up
 ├── 01_*.py, 02*_*.py         # Pipeline 1: build the inputs
 ├── 03*_*.py, 04_*.py, 13*_*.py   # Pipelines 2–4: the analysis
 ├── 03b_*.py, 06*_*.py        # Pipeline 5: checks
-├── 07_figures.py, 14_*.py    # Pipeline 6: figures
+├── 07_figures.py, 14_*.py, 08_readme_animation.py   # Pipeline 6: figures
 │
 ├── data_raw/                 # Source files, as downloaded (see Data sources)
 ├── data_processed/           # Built by Pipeline 1 (not stored in git)
 ├── results/                  # Result tables behind every number in the paper
 ├── figures/                  # Paper and supplement figures (PNG + PDF)
 │   └── supp/                 # Supplementary map atlas
-├── assets/                   # Fonts used in the figures (SIL Open Font Licence) and the banner
+├── assets/                   # Fonts used in the figures (SIL Open Font Licence) and the README animation
 ├── requirements.txt
 └── LICENSE
 ```

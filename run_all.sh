@@ -33,4 +33,5 @@ python 06_validation.py
 step "Pipeline 6: figures"
 python 07_figures.py
 python 14_supplement_figures.py
+python 08_readme_animation.py
 echo; echo "Done. Tables in results/, figures in figures/."
