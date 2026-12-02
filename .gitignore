@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+# Built by Pipeline 1 (bash run_all.sh); too large to store
+data_processed/*
+!data_processed/README.md
+# Census files fetched automatically on the first run (over GitHub's 100 MB limit)
+data_raw/socio/popest/cc-est2020int-alldata.csv
+data_raw/socio/acs2023/acsdt5y2023-b17001.dat
+data_raw/hifld/transmission_lines.geojson

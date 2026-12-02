@@ -1,0 +1,57 @@
+"""Shared helpers: paths, fuel labels/colours, great-circle nearest-neighbour and radius queries."""
+import os, numpy as np, pandas as pd
+from sklearn.neighbors import BallTree
+
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import ROOT, ROOT_PATH, RAW, PROC, FIG, OUT, FONTS  # project folder: set once in paths.py
+R_EARTH = 6371.0088
+
+FUELS = ['coal', 'gas', 'gas_peaker', 'oil', 'nuclear', 'hydro', 'wind', 'solar', 'storage', 'other']
+FUEL_LABEL = {'coal': 'Coal', 'gas': 'Gas (CC/steam)', 'gas_peaker': 'Gas peakers (CT/IC)', 'oil': 'Oil',
+              'nuclear': 'Nuclear', 'hydro': 'Hydro', 'wind': 'Wind', 'solar': 'Solar', 'storage': 'Storage',
+              'other': 'Other (bio/geo/waste)'}
+# Colour-blind-aware, muted, fixed per fuel across every figure
+FUEL_COLOR = {'coal': '#3b3b3b', 'gas': '#c0782b', 'gas_peaker': '#e3b26b', 'oil': '#7a4f8a', 'nuclear': '#c23b3b',
+              'hydro': '#2f6fa7', 'wind': '#3f9e8c', 'solar': '#e0b020', 'storage': '#8fb04a', 'other': '#9a9a9a'}
+YEARS = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020, 2025]
+
+def tree(lat, lon):
+    return BallTree(np.radians(np.c_[lat, lon]), metric='haversine')
+
+def nearest_km(t, lat, lon, k=1):
+    d, i = t.query(np.radians(np.c_[lat, lon]), k=k)
+    return d * R_EARTH, i
+
+def radius_sum(t, weights, lat, lon, r_km):
+    """Sum of weights of tree points within r_km of each query point."""
+    ind = t.query_radius(np.radians(np.c_[lat, lon]), r=r_km / R_EARTH)
+    w = np.asarray(weights)
+    return np.array([w[i].sum() for i in ind])
+
+def gravity(t, weights, lat, lon, sigma_km=50.0, cutoff_km=300.0):
+    ind, dist = t.query_radius(np.radians(np.c_[lat, lon]), r=cutoff_km / R_EARTH, return_distance=True)
+    w = np.asarray(weights)
+    return np.array([(w[i] * np.exp(-d * R_EARTH / sigma_km)).sum() for i, d in zip(ind, dist)])
+
+def operating(g, year):
+    """Units operating at end of `year`: opened <= year and (not retired or retired after year)."""
+    oy = g.open_year; ry = g.retire_year
+    live = g.status_class.isin(['operable', 'retired']) & (oy <= year) & (ry.isna() | (ry > year))
+    return g[live]
+
+def wmean_ci(x, w, groups=None, n_boot=500, seed=1):
+    """Weighted mean with percentile bootstrap CI, resampling clusters (plants) if groups given."""
+    x = np.asarray(x, float); w = np.asarray(w, float); m = np.isfinite(x) & (w > 0)
+    x, w = x[m], w[m]
+    if len(x) == 0: return np.nan, np.nan, np.nan
+    est = np.average(x, weights=w)
+    rng = np.random.default_rng(seed)
+    if groups is None:
+        bs = [np.average(x[s], weights=w[s]) for s in (rng.integers(0, len(x), len(x)) for _ in range(n_boot))]
+    else:
+        gr = np.asarray(groups)[m]; u, inv = np.unique(gr, return_inverse=True)
+        sx = np.bincount(inv, weights=x * w); sw = np.bincount(inv, weights=w)
+        bs = []
+        for _ in range(n_boot):
+            s = rng.integers(0, len(u), len(u)); bs.append(sx[s].sum() / sw[s].sum())
+    return est, np.percentile(bs, 2.5), np.percentile(bs, 97.5)

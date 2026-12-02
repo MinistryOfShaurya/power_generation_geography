@@ -1,0 +1,31 @@
+plant_id,plant_name,state,county,fuel,cap_mw,open_year,retire_year,lat,lon,coord_source,source
+3502,Lake Creek,TX,McLennan,oil,2.0,1966.0,2014.0,31.4647,-96.985,EIA plant file,EIA-860 2025
+1128,Brooklyn,IA,Poweshiek,oil,2.3,2012.0,,41.7278,-92.4479,EIA plant file,EIA-860 2025
+7212,Darbytown,VA,Henrico,gas_peaker,92.1,1990.0,,37.498223,-77.368544,EIA plant file,EIA-860 2025
+68150,Allied Potato,CA,Kern,solar,1.2,2025.0,,35.259196,-118.881859,EIA plant file,EIA-860 2025
+58902,Kingfisher Wind LLC,OK,Kingfisher,wind,298.0,2016.0,,35.770278,-97.799722,EIA plant file,EIA-860 2025
+4039,North Oak Creek,WI,Milwaukee,coal,120.0,1953.0,1989.0,43.031416,-87.959526,county pop-weighted centroid (2020),EIA-860A 1994 backfill
+61999,USS Kasch Solar CSG,MN,Benton,solar,1.0,2018.0,,45.623423,-94.059269,EIA plant file,EIA-860 2025
+67867,Liberty Hybrid Solar and Storage Project,TX,Harris,solar,67.2,2025.0,,30.009659,-95.040827,EIA plant file,EIA-860 2025
+2598,Piercefield,NY,St Lawrence,hydro,1.5,1957.0,,44.233419,-74.566217,EIA plant file,EIA-860 2025
+7030,Major Oak Power,TX,Robertson,coal,174.6,1990.0,,31.091925,-96.69503,EIA plant file,EIA-860 2025
+63601,Isabella Wind Park,MI,Isabella,wind,383.5,2021.0,,43.684092,-84.788455,EIA plant file,EIA-860 2025
+50373,Paxton Creek Cogeneration,PA,Dauphin,gas_peaker,6.3,1986.0,,40.2653,-76.8771,EIA plant file,EIA-860 2025
+62805,Bloomington Solar I,UT,Washington,solar,2.0,2018.0,,37.043828,-113.627523,EIA plant file,EIA-860 2025
+64628,Slidematic at Rockford,IL,Winnebago,solar,1.8,2022.0,,42.206076,-89.074384,EIA plant file,EIA-860 2025
+52039,Quail Creek Hydro Plant #1,UT,Washington,hydro,2.3,1985.0,,37.1854,-113.3583,EIA plant file,EIA-860 2025
+58081,Western Sugar Coop- Ft Morgan,CO,Morgan,gas,3.0,1947.0,,40.263,-103.8069,EIA plant file,EIA-860 2025
+2757,Kitty Hawk,NC,Dare,oil,23.8,1971.0,2011.0,36.0667,-75.6997,EIA plant file,EIA-860 2025
+66532,BCE Los Alamitos 2,CA,Orange,solar,10.0,2023.0,,33.7841,-118.0509,EIA plant file,EIA-860 2025
+63397,Loon Garden,MN,Waseca,solar,1.0,2020.0,,44.08968,-93.55615,EIA plant file,EIA-860 2025
+55672,AL Sandersville LLC,GA,Washington,gas_peaker,86.5,2002.0,,33.1189,-82.8608,EIA plant file,EIA-860 2025
+64829,WAL1272,TX,Scurry,gas_peaker,0.4,2021.0,,32.691018,-100.91789,EIA plant file,EIA-860 2025
+66659,Acid BESS,CA,Fresno,storage,97.0,2025.0,,36.6905,-119.74042,EIA plant file,EIA-860 2025
+293,A G Wishon,CA,Madera,hydro,3.2,1910.0,,37.15105,-119.504724,EIA plant file,EIA-860 2025
+62966,Novel Herber Solar CSG,MN,Winona,solar,1.0,2020.0,,44.106728,-91.887343,EIA plant file,EIA-860 2025
+64607,MC6 Hydro Facility,ID,Ada,hydro,2.3,2021.0,,43.485529,-116.355047,EIA plant file,EIA-860 2025
+69080,Claggett Landing,MD,Prince Georges,solar,1.6,2024.0,,38.880556,-76.7075,EIA plant file,EIA-860 2025
+58984,"RE Adams East, LLC",CA,Fresno,solar,19.0,2014.0,,36.6175,-120.290833,EIA plant file,EIA-860 2025
+7441,VMEA Peaking Gen,VA,Prince William,oil,1.6,1992.0,,38.74054,-77.508061,EIA plant file,EIA-860 2025
+68706,City of Clarksville,AR,Johnson,solar,10.0,2025.0,,35.467464,-93.515177,EIA plant file,EIA-860 2025
+60699,DESI-1 Battery Energy Storage Facility,CA,Orange,storage,2.4,2016.0,2024.0,33.799248,-117.873371,EIA plant file,EIA-860 2025

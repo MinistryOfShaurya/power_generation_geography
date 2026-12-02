@@ -1,0 +1,319 @@
+"""07_figures.py -- all paper figures (300 dpi PNG + PDF) into figures/.
+Projection for maps: CONUS Albers Equal Area (EPSG:5070). Symbol sizes are fixed across panels."""
+import os, sys, warnings
+import numpy as np, pandas as pd, geopandas as gpd
+import matplotlib; matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+warnings.filterwarnings('ignore')
+sys.path.insert(0, os.path.dirname(__file__))
+from common import *
+from matplotlib import font_manager as _fm
+for _f in __import__('glob').glob(os.path.join(FONTS, 'source-sans-3-latin-*.ttf')): _fm.fontManager.addfont(_f)
+
+plt.rcParams.update({'font.family': ['Source Sans 3', 'DejaVu Sans'], 'font.size': 9.5, 'axes.spines.top': False, 'axes.spines.right': False,
+                     'axes.titleweight': 'bold', 'axes.titlesize': 9.5, 'axes.labelsize': 8.5, 'legend.frameon': False,
+                     'figure.dpi': 100, 'savefig.dpi': 300, 'axes.grid': True, 'grid.color': '#e6e6e6', 'grid.linewidth': 0.6})
+MAROON = '#861F41'; INK = '#222222'
+os.makedirs(FIG, exist_ok=True)
+SRC = 'Source: EIA-860 (2025 final, 2013–2024, 860A/B 1990–2000); Census 2020 urban areas. Albers Equal Area (EPSG:5070).'
+def save(fig, name):
+    fig.savefig(os.path.join(FIG, name + '.png'), bbox_inches='tight'); fig.savefig(os.path.join(FIG, name + '.pdf'), bbox_inches='tight'); plt.close(fig)
+
+states = gpd.read_file(os.path.join(PROC, 'states_2020.gpkg')).to_crs(5070)
+states = states[~states.STUSPS.isin(['AK', 'HI', 'PR'])]
+ua = gpd.read_file(os.path.join(PROC, 'urban_areas_2020.gpkg')).to_crs(5070); ua = ua[ua.pop2020 >= 50000]
+ua_s = ua.copy(); ua_s['geometry'] = ua_s.geometry.simplify(500)
+g = pd.read_parquet(os.path.join(PROC, 'generators.parquet'))
+g = g[g.lat.notna() & ~g.state.isin(['AK', 'HI', 'PR']) & g.cap_mw.gt(0)]
+res = pd.read_csv(os.path.join(OUT, 'c1_capacity_weighted_metrics.csv'))
+pp = pd.read_csv(os.path.join(OUT, 'c1_people_to_plants.csv'))
+
+def basemap(ax, ua_on=True):
+    states.plot(ax=ax, color='#f4f2ef', edgecolor='#b9b4ad', linewidth=0.35, zorder=0)
+    if ua_on: ua_s.plot(ax=ax, color='#d8d2ca', edgecolor='none', zorder=1)
+    ax.set_axis_off(); ax.set_xlim(-2.4e6, 2.27e6); ax.set_ylim(2.6e5, 3.2e6)
+
+def scalebar(ax, km=500):
+    x0, y0 = -2.2e6, 3.4e5
+    ax.plot([x0, x0 + km * 1000], [y0, y0], color=INK, lw=1.5, solid_capstyle='butt')
+    ax.text(x0 + km * 500, y0 + 4e4, f'{km} km', ha='center', fontsize=7)
+
+def size(mw): return np.clip(mw, 0, None) / 45.0  # fixed: 1000 MW -> 22 pt^2
+
+# ---------- Fig 1: fleet maps by year ----------
+pl = g.groupby(['plant_id', 'fuel']).agg(cap=('cap_mw', 'sum'), lat=('lat', 'first'), lon=('lon', 'first')).reset_index()
+yrs = [1950, 1970, 1990, 2010, 2025]
+fig, axes = plt.subplots(3, 2, figsize=(7.2, 7.6)); axes = axes.ravel()
+for ax, y in zip(axes, yrs):
+    st = operating(g, y)
+    a = st.groupby(['plant_id', 'fuel']).agg(cap=('cap_mw', 'sum'), lat=('lat', 'first'), lon=('lon', 'first')).reset_index()
+    a = gpd.GeoDataFrame(a, geometry=gpd.points_from_xy(a.lon, a.lat), crs=4326).to_crs(5070).sort_values('cap', ascending=False)
+    basemap(ax)
+    for fu in FUELS:
+        s = a[a.fuel == fu]
+        ax.scatter(s.geometry.x, s.geometry.y, s=size(s.cap), c=FUEL_COLOR[fu], alpha=0.65, linewidths=0.2, edgecolors='white', zorder=3)
+    tot = st.cap_mw.sum() / 1000
+    r = res[(res.kind == 'stock') & (res.fuel == 'all') & (res.year == y)].iloc[0]
+    ax.set_title(f'{y}', fontsize=10, loc='left'); ax.text(0.99, 1.0, f'{tot:,.0f} GW operating\nmean {r.d_ua:.0f} km to urban area', transform=ax.transAxes, ha='right', va='top', fontsize=6.8, color='#444')
+ax = axes[-1]; ax.set_axis_off()
+h = [Line2D([], [], marker='o', ls='', color=FUEL_COLOR[f], label=FUEL_LABEL[f], markersize=6) for f in FUELS]
+l1 = ax.legend(handles=h, loc='upper left', bbox_to_anchor=(0.0, 1.0), fontsize=7, title='Fuel', title_fontsize=7.5)
+ax.add_artist(l1)
+hs = [plt.scatter([], [], s=size(m), color='#888888', alpha=0.6, label=f'{m:,} MW') for m in (100, 1000, 3000)]
+ax.legend(handles=hs, loc='upper left', bbox_to_anchor=(0.55, 1.0), fontsize=7, title='Capacity per\nplant and fuel', title_fontsize=7.5, labelspacing=1.6, borderpad=1)
+FIG1_NOTE = 'Grey fill: 2020 urban areas ≥50,000 people. ' + SRC
+scalebar(axes[0])
+fig.suptitle('US generating capacity in operation, 1950–2025', x=0.02, ha='left', fontweight='bold', fontsize=11)
+fig.tight_layout(rect=(0, 0.03, 1, 1)); fig.text(0.01, 0.005, FIG1_NOTE, fontsize=6.5, color='#444'); save(fig, 'fig01_fleet_maps')
+
+# ---------- Fig 2: capacity-weighted distance to urban area by fuel ----------
+st = res[res.kind == 'stock']
+fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.2), gridspec_kw={'width_ratios': [1, 1.25]})
+ax = axes[0]
+for fg, col, lab in [('all', INK, 'All capacity'), ('all_ex_hydro', MAROON, 'All excluding hydro')]:
+    s = st[st.fuel == fg]
+    ax.fill_between(s.year, s.d_ua_lo, s.d_ua_hi, color=col, alpha=0.15, lw=0); ax.plot(s.year, s.d_ua, color=col, marker='o', ms=3, lw=1.6, label=lab)
+ax.set_ylabel('Capacity-weighted mean distance to\nnearest urban area ≥50k (km)'); ax.set_ylim(0, None); ax.legend(loc='upper left')
+ax.set_title('a  Whole fleet', loc='left')
+ax = axes[1]
+for fu in ['coal', 'gas', 'gas_peaker', 'oil', 'nuclear', 'hydro', 'wind', 'solar', 'storage']:
+    s = st[(st.fuel == fu) & (st.gw > 1)]
+    ax.plot(s.year, s.d_ua, color=FUEL_COLOR[fu], marker='o', ms=2.5, lw=1.3, label=FUEL_LABEL[fu])
+    ax.fill_between(s.year, s.d_ua_lo, s.d_ua_hi, color=FUEL_COLOR[fu], alpha=0.1, lw=0)
+ax.set_ylim(0, None); ax.set_title('b  By fuel (fleets >1 GW)', loc='left'); ax.legend(fontsize=6.5, ncol=1, loc='upper left', bbox_to_anchor=(1.0, 1.0))
+fig.text(0.01, -0.03, 'Shading: 95% bootstrap CI (resampling plants). Distance is 0 for plants inside an urban area. Fixed 2020 urban-area geography.', fontsize=6.5)
+fig.tight_layout(); save(fig, 'fig02_distance_to_urban_by_fuel')
+
+# ---------- Fig 3: three views of 'distance' ----------
+fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6))
+ax = axes[0]
+for fg, col, lab in [('all', INK, 'All'), ('all_ex_hydro', MAROON, 'Excl. hydro'), ('fossil', FUEL_COLOR['gas'], 'Fossil')]:
+    s = st[st.fuel == fg]; ax.plot(s.year, s.pop50 * 100, color=col, marker='o', ms=2.5, label=lab); ax.fill_between(s.year, s.pop50_lo * 100, s.pop50_hi * 100, color=col, alpha=0.15, lw=0)
+ax.set_title('a  Neighbours per MW', loc='left'); ax.set_ylabel('% of US population within 50 km\n(capacity-weighted)'); ax.legend(fontsize=6.5); ax.set_ylim(0, None)
+ax = axes[1]
+for fg, col, lab in [('all', INK, 'Any plant ≥50 MW'), ('fossil', FUEL_COLOR['gas'], 'Fossil plant ≥50 MW')]:
+    s = pp[pp.fuel == fg]; ax.plot(s.year, s.d_people_to_plant, color=col, marker='o', ms=2.5, label=lab)
+ax.set_title('b  Person to nearest plant', loc='left'); ax.set_ylabel('Population-weighted mean (km)'); ax.legend(fontsize=6.5); ax.set_ylim(0, None)
+ax = axes[2]
+for fg, col, lab in [('all', INK, 'All fuels'), ('fossil', FUEL_COLOR['gas'], 'Fossil'), ('vre_storage', FUEL_COLOR['wind'], 'Wind+solar+storage')]:
+    s = pp[pp.fuel == fg].dropna(subset=['d_people_to_1GW']); ax.plot(s.year, s.d_people_to_1GW, color=col, marker='o', ms=2.5, label=lab)
+ax.set_yscale('log'); ax.set_title('c  Person to 1 GW of capacity', loc='left'); ax.set_ylabel('Population-weighted radius (km, log)'); ax.legend(fontsize=6.5)
+fig.tight_layout(); save(fig, 'fig03_three_distance_views')
+
+# ---------- Fig 4: share of capacity within bands of urban areas ----------
+fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.8))
+for ax, fg, t in [(axes[0], 'all', 'a  All capacity'), (axes[1], 'all_ex_hydro', 'b  Excluding hydro')]:
+    s = st[st.fuel == fg].set_index('year')
+    bands = [('share_ua_0km', 'inside'), ('share_ua_10km', '≤10 km'), ('share_ua_25km', '≤25 km'), ('share_ua_50km', '≤50 km'), ('share_ua_100km', '≤100 km')]
+    cols = ['#4a0f22', MAROON, '#b45a78', '#d79aae', '#efd3dc']
+    prev = np.zeros(len(s))
+    for (c, lab), col in zip(bands, cols):
+        ax.fill_between(s.index, prev * 100, s[c].values * 100, color=col, label=lab, lw=0); prev = s[c].values
+    ax.set_ylim(0, 100); ax.set_title(t, loc='left'); ax.set_ylabel('% of capacity, by distance to urban area ≥50k')
+axes[1].legend(loc='upper left', bbox_to_anchor=(1.0, 1.0), fontsize=6.5, ncol=1, title='Distance to\nurban area', title_fontsize=6.5)
+fig.tight_layout(); save(fig, 'fig04_capacity_share_bands')
+
+# ---------- Fig 5: vintage heatmap ----------
+v = res[(res.kind == 'vintage') & res.fuel.isin(['coal', 'gas', 'gas_peaker', 'oil', 'nuclear', 'hydro', 'wind', 'solar', 'storage'])]
+H = v.pivot(index='fuel', columns='year', values='d_ua').reindex(['coal', 'gas', 'gas_peaker', 'oil', 'nuclear', 'hydro', 'wind', 'solar', 'storage'])
+GW = v.pivot(index='fuel', columns='year', values='gw').reindex(H.index)
+H = H.where(GW >= 0.5)
+fig, ax = plt.subplots(figsize=(7.2, 3.0))
+im = ax.imshow(H.values, cmap='YlOrBr', vmin=0, vmax=80, aspect='auto')
+for i in range(H.shape[0]):
+    for j in range(H.shape[1]):
+        if np.isfinite(H.values[i, j]):
+            ax.text(j, i, f'{H.values[i, j]:.0f}\n{GW.values[i, j]:.0f} GW', ha='center', va='center', fontsize=5.8, color='white' if H.values[i, j] > 50 else INK)
+lab = {1950: '1941–50', 1960: '1951–60', 1970: '1961–70', 1980: '1971–80', 1990: '1981–90', 2000: '1991–00', 2010: '2001–10', 2020: '2011–20', 2025: '2021–25'}
+ax.set_xticks(range(H.shape[1])); ax.set_xticklabels([lab[c] for c in H.columns]); ax.set_yticks(range(H.shape[0])); ax.set_yticklabels([FUEL_LABEL[f] for f in H.index])
+ax.grid(False); cb = fig.colorbar(im, ax=ax, fraction=0.03); cb.set_label('km to urban area ≥50k')
+ax.set_title('New capacity by decade online: capacity-weighted distance to nearest urban area (cells with <0.5 GW blank)', loc='left', fontsize=8.5)
+fig.tight_layout(); save(fig, 'fig05_vintage_heatmap')
+
+# ---------- Fig 6: queue vs fleet ----------
+Q = pd.read_csv(os.path.join(OUT, 'c1_queue_vs_fleet.csv'))
+fuels = ['gas', 'nuclear', 'solar', 'solar+storage', 'storage', 'wind', 'offshore wind', 'all']
+fl = Q[Q.status.str.startswith('operating', na=False)].set_index('fuel')
+ac = Q[Q.status == 'active'].set_index('fuel'); wd = Q[Q.status == 'withdrawn'].set_index('fuel')
+fig, ax = plt.subplots(figsize=(7.2, 2.8)); x = np.arange(len(fuels)); w = 0.27
+ax.bar(x - w, [fl.d_ua.get(f, np.nan) for f in fuels], w, color='#9a9a9a', label='Operating fleet 2025')
+ax.bar(x, [ac.d_ua.get(f, np.nan) for f in fuels], w, color=MAROON, label='Active queue (end-2025)')
+ax.bar(x + w, [wd.d_ua.get(f, np.nan) for f in fuels], w, color='#d79aae', label='Withdrawn requests')
+for i, f in enumerate(fuels):
+    if f in ac.index: ax.text(i, ac.d_ua[f] + 1, f'{ac.gw[f]:,.0f} GW', ha='center', fontsize=5.8, rotation=90, va='bottom')
+ax.set_xticks(x); ax.set_xticklabels(fuels); ax.set_ylabel('MW-weighted km, county centroid\nto nearest urban area ≥50k')
+ax.legend(fontsize=7, loc='upper left'); ax.set_title('Where queued generation would go (LBNL Queued Up 2026 edition, county-level)', loc='left')
+fig.tight_layout(); save(fig, 'fig06_queue_vs_fleet')
+
+# ---------- Fig 7: queue map ----------
+qg = gpd.read_file(os.path.join(PROC, 'lbnl_queue_county.gpkg'))
+qg = qg[qg.q_status == 'active']
+qg['mw'] = qg[['mw_1', 'mw_2', 'mw_3']].apply(pd.to_numeric, errors='coerce').fillna(0).sum(axis=1)
+qg['grp'] = qg.type_clean.map({'Solar': 'solar', 'Solar+Battery': 'solar', 'Wind': 'wind', 'Offshore Wind': 'wind', 'Wind+Battery': 'wind', 'Battery': 'storage', 'Other Storage': 'storage', 'Gas': 'gas', 'Gas+Oil': 'gas'}).fillna('other')
+a = qg.groupby(['fips_code', 'grp']).agg(mw=('mw', 'sum'), x=('geometry', lambda s: s.iloc[0].x), y=('geometry', lambda s: s.iloc[0].y)).reset_index()
+fig, axes = plt.subplots(2, 2, figsize=(7.2, 5.0)); axes = axes.ravel()
+for ax, gr in zip(axes, ['solar', 'wind', 'storage', 'gas']):
+    basemap(ax); s = a[a.grp == gr]
+    ax.scatter(s.x, s.y, s=size(s.mw) / 2, color=FUEL_COLOR[gr], alpha=0.55, edgecolors='white', linewidths=0.2, zorder=3)
+    ax.set_title(f'{FUEL_LABEL[gr]}: {s.mw.sum()/1000:,.0f} GW active', loc='left', fontsize=8.5)
+hs = [plt.scatter([], [], s=size(m) / 2, color='#888', alpha=0.6, label=f'{m:,} MW') for m in (500, 2000, 6000)]
+fig.tight_layout(rect=(0, 0.09, 1, 1))
+fig.legend(handles=hs, loc='lower center', ncol=3, fontsize=8, title='Active requests per county', title_fontsize=8, bbox_to_anchor=(0.5, 0.025), columnspacing=2.5)
+fig.text(0.01, 0.0, 'Symbols at county population-weighted centroids (queue data have no project coordinates). Source: LBNL Queued Up (2026 ed., data to end-2025).', fontsize=6)
+save(fig, 'fig07_queue_maps')
+
+# ---------- Fig 8: data centres map ----------
+dc = gpd.read_file(os.path.join(PROC, 'data_centers.gpkg'), layer='data_centers').to_crs(5070)
+dc = dc[(dc.lat > 24) & (dc.lat < 50) & (dc.lon > -125)]
+ss = gpd.read_file(os.path.join(PROC, 'substations_hv.gpkg')).to_crs(5070)
+ss = ss[~ss.STATE.isin(['AK', 'HI'])]
+op = operating(g, 2025); pla = op.groupby('plant_id').agg(cap=('cap_mw', 'sum'), lat=('lat', 'first'), lon=('lon', 'first')).reset_index()
+pla = pla[pla.cap >= 100]; pla = gpd.GeoDataFrame(pla, geometry=gpd.points_from_xy(pla.lon, pla.lat), crs=4326).to_crs(5070)
+rc = gpd.read_file(os.path.join(PROC, 'retired_coal_sites.gpkg')).to_crs(5070)
+fig = plt.figure(figsize=(7.2, 6.2))
+ax = fig.add_axes([0, 0.36, 1, 0.64]); basemap(ax)
+ax.scatter(ss.geometry.x, ss.geometry.y, s=0.6, color='#7d9bb5', alpha=0.6, zorder=2, label='Substation ≥230 kV')
+ax.scatter(pla.geometry.x, pla.geometry.y, s=size(pla.cap) / 3, facecolor='none', edgecolor='#666', lw=0.4, zorder=3, label='Plant ≥100 MW (2025)')
+ax.scatter(rc.geometry.x, rc.geometry.y, s=10, marker='x', color='#3b3b3b', lw=0.7, zorder=4, label='Retired coal site')
+ax.scatter(dc.geometry.x, dc.geometry.y, s=7, color=MAROON, zorder=5, label='Data centre (OSM/Wikidata)')
+ax.legend(loc='lower left', fontsize=6.5, markerscale=1.5); ax.set_title('a  Data centres, generation and the high-voltage grid', loc='left')
+# zooms
+zooms = [('b  Northern Virginia', -77.9, -77.0, 38.6, 39.3), ('c  Dallas–Fort Worth', -97.6, -96.4, 32.5, 33.2), ('d  Central Ohio', -83.4, -82.5, 39.7, 40.3)]
+import pyproj
+tf = pyproj.Transformer.from_crs(4326, 5070, always_xy=True)
+for i, (t, x0, x1, y0, y1) in enumerate(zooms):
+    axz = fig.add_axes([0.01 + i * 0.335, 0.0, 0.31, 0.33])
+    X0, Y0 = tf.transform(x0, y0); X1, Y1 = tf.transform(x1, y1)
+    ua_s.plot(ax=axz, color='#d8d2ca', edgecolor='none'); states.boundary.plot(ax=axz, color='#b9b4ad', lw=0.4)
+    axz.scatter(ss.geometry.x, ss.geometry.y, s=6, color='#7d9bb5', zorder=2)
+    axz.scatter(pla.geometry.x, pla.geometry.y, s=size(pla.cap) / 2, facecolor='none', edgecolor='#666', lw=0.6, zorder=3)
+    axz.scatter(dc.geometry.x, dc.geometry.y, s=9, color=MAROON, zorder=5)
+    cx, cy = (X0 + X1) / 2, (Y0 + Y1) / 2; hw = max(X1 - X0, Y1 - Y0) / 2
+    axz.set_xlim(cx - hw, cx + hw); axz.set_ylim(cy - hw, cy + hw); axz.set_aspect('equal'); axz.set_xticks([]); axz.set_yticks([]); axz.set_xlabel(''); axz.set_ylabel(''); axz.grid(False); axz.set_title(t, loc='left', fontsize=8)
+    X0, Y0 = cx - hw, cy - hw
+    km = 20; axz.plot([X0 + 3000, X0 + 3000 + km * 1000], [Y0 + 3000] * 2, color=INK, lw=1.5); axz.text(X0 + 3000 + km * 500, Y0 + 5000, f'{km} km', ha='center', fontsize=6)
+fig.text(0.01, -0.035, 'Sources: OpenStreetMap (via Overpass) + Wikidata data-centre features; HIFLD-derived substations (2022 vintage); EIA-860 2025. Albers Equal Area.', fontsize=6)
+save(fig, 'fig08_datacentre_map')
+
+# ---------- Fig 9: ECDFs DC vs ordinary load ----------
+F = pd.read_csv(os.path.join(OUT, 'c2_datacenter_features.csv'))
+import importlib
+tr = pd.read_csv(os.path.join(PROC, 'tract_acs2023.csv'), dtype={'state_fips': str})
+S2 = pd.read_csv(os.path.join(OUT, 'c2_datacenter_distance_summary.csv'))
+fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.5))
+# recompute tract features for ECDF from saved summary is not possible; re-derive quickly with the same functions
+sys.argv = ['']
+from sklearn.neighbors import BallTree
+trc = tr[~tr.state_fips.isin(['02', '15', '72'])].copy()
+trc['plat'] = trc.cenpop2020_lat.fillna(trc.intpt_lat); trc['plon'] = trc.cenpop2020_lon.fillna(trc.intpt_lon); trc = trc[trc.plat.notna()]
+ssl = gpd.read_file(os.path.join(PROC, 'substations_hv.gpkg')); ssl = ssl[~ssl.STATE.isin(['AK', 'HI'])]
+d_sub = nearest_km(tree(ssl.lat, ssl.lon), trc.plat.values, trc.plon.values)[0][:, 0]
+d_pl = nearest_km(tree(pla.lat, pla.lon), trc.plat.values, trc.plon.values)[0][:, 0]
+w = trc.pop_total.fillna(0).values
+def wecdf(ax, x, w, **kw):
+    o = np.argsort(x); c = np.cumsum(w[o]) / w.sum(); ax.plot(x[o], c, **kw)
+for ax, (col, tl, xx) in zip(axes, [('d_sub230', 'a  To nearest ≥230 kV substation', d_sub), ('d_plant100', 'b  To nearest plant ≥100 MW', d_pl), ('d_retired_coal', 'c  To nearest retired coal site', None)]):
+    wecdf(ax, F[col].values, np.ones(len(F)), color=MAROON, lw=1.6, label='Data centres')
+    hy = F[F.hyperscaler]; wecdf(ax, hy[col].values, np.ones(len(hy)), color=MAROON, lw=1.0, ls='--', label='Hyperscaler sites')
+    if xx is not None: wecdf(ax, xx, w, color=INK, lw=1.4, label='Residents (ordinary load)')
+    ax.set_xscale('symlog', linthresh=1); ax.set_xlim(0, 500); ax.set_title(tl, loc='left', fontsize=8); ax.set_xlabel('km'); ax.set_ylim(0, 1)
+axes[0].set_ylabel('Cumulative share')
+h_, l_ = axes[0].get_legend_handles_labels(); fig.tight_layout(rect=(0, 0.1, 1, 1))
+fig.legend(h_, l_, loc='lower center', ncol=3, fontsize=8, bbox_to_anchor=(0.5, 0.0)); save(fig, 'fig09_datacentre_ecdf')
+
+# ---------- Fig 10: matched by local population decile ----------
+M = pd.read_csv(os.path.join(OUT, 'c2_matched_by_density_decile.csv'))
+fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.6))
+for ax, v, t in [(axes[0], 'd_sub230', 'a  Distance to ≥230 kV substation'), (axes[1], 'd_plant100', 'b  Distance to plant ≥100 MW')]:
+    s = M[M['var'] == v]; ax.plot(s.decile + 1, s.dc, color=MAROON, marker='o', label='Data centres (median)'); ax.plot(s.decile + 1, s.load, color=INK, marker='s', label='Residents (pop-weighted mean)')
+    ax.set_xlabel('Decile of population within 25 km (1 = sparsest)'); ax.set_ylabel('km'); ax.set_title(t, loc='left', fontsize=8.5); ax.set_ylim(0, None)
+axes[0].legend(fontsize=6.5)
+fig.tight_layout(); save(fig, 'fig10_datacentre_matched')
+
+# ---------- Fig 15: survivorship ----------
+V = pd.read_csv(os.path.join(OUT, 'validation_capacity_vs_eia.csv'))
+fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.5))
+for ax, grp in zip(axes, ['fossil', 'hydro', 'nuclear']):
+    s = V[V.group == grp]
+    ax.plot(s.year, s.eia_summer_mw / 1000, color=INK, lw=1.5, label='EIA published (net summer)')
+    ax.plot(s.year, s.recon_mw / 1000, color=MAROON, lw=1.3, label='Reconstructed (nameplate)')
+    ax.plot(s.year, s.recon_no_backfill_mw / 1000, color=MAROON, lw=1, ls='--', label='Reconstructed, no 1990s backfill')
+    ax.set_title(grp.capitalize(), loc='left'); ax.set_ylabel('GW')
+h_, l_ = axes[0].get_legend_handles_labels(); fig.tight_layout(rect=(0, 0.12, 1, 1))
+fig.legend(h_, l_, loc='lower center', ncol=3, fontsize=8, bbox_to_anchor=(0.5, 0.0)); save(fig, 'fig15_survivorship')
+
+# ---------- Fig 16: sensitivity ----------
+SV = pd.read_csv(os.path.join(OUT, 'validation_sensitivity.csv'))
+fig, ax = plt.subplots(figsize=(5.5, 3.0))
+cols = {'baseline (all fuels, UA>=50k 2020, backfill on)': INK, 'excluding hydro': MAROON, 'no backfilled units': '#c0782b', 'plants >=100 MW only': '#2f6fa7',
+        '2010 urbanized areas instead of 2020 UA>=50k': '#3f9e8c', 'exclude county-centroid coordinates': '#8fb04a', 'all 2020 urban areas (incl. <50k)': '#9a9a9a',
+        'unweighted plant mean (count, not MW)': '#e0b020'}
+for k, c in cols.items():
+    s = SV[SV.variant == k]; ax.plot(s.year, s.d_ua, color=c, marker='o', ms=2.5, lw=1.2, label=k)
+ax.set_ylabel('Mean distance to urban area (km)'); ax.legend(fontsize=6, loc='upper left', bbox_to_anchor=(1, 1)); ax.set_ylim(0, None)
+ax.set_title('Sensitivity of the headline distance series', loc='left')
+fig.tight_layout(); save(fig, 'fig16_sensitivity')
+
+# ---------- Fig 17: capacity vs generation weighted ----------
+GWm = pd.read_csv(os.path.join(OUT, 'c1_generation_weighted_metrics.csv'))
+fig, ax = plt.subplots(figsize=(5.5, 2.8))
+for fu in ['all', 'coal', 'gas', 'nuclear', 'wind', 'solar']:
+    s = GWm[GWm.fuel == fu]; c = INK if fu == 'all' else FUEL_COLOR[fu]
+    ax.plot(s.year, s.d_ua, color=c, marker='o', ms=3, label=('All' if fu == 'all' else FUEL_LABEL[fu]) + ' (MWh-weighted)')
+    s2 = st[(st.fuel == fu) & st.year.isin([2010, 2020, 2025])]; ax.plot(s2.year, s2.d_ua, color=c, ls=':', lw=1)
+ax.set_ylabel('km to urban area ≥50k'); ax.legend(fontsize=6, loc='upper left', bbox_to_anchor=(1, 1)); ax.set_title('Generation-weighted (solid) vs capacity-weighted (dotted)', loc='left')
+fig.tight_layout(); save(fig, 'fig17_generation_weighted')
+
+# ---------- Fig 18: PA co-location case map ----------
+cc = pd.read_csv(os.path.join(OUT, 'c2_colocation_case_features.csv'))
+pa = states[states.STUSPS.isin(['PA', 'NJ', 'NY', 'OH', 'WV', 'MD', 'DE'])]
+fig, ax = plt.subplots(figsize=(7.2, 4.0))
+pa.plot(ax=ax, color='#f4f2ef', edgecolor='#b9b4ad', lw=0.5); ua_s.plot(ax=ax, color='#d8d2ca')
+tl = gpd.read_file(os.path.join(PROC, 'transmission_lines.gpkg'), bbox=tuple(pa.total_bounds))
+tl = tl[pd.to_numeric(tl.VOLTAGE, errors='coerce') >= 230]
+tl.to_crs(5070).plot(ax=ax, color='#7d9bb5', lw=0.5, alpha=0.8)
+dcp = dc[dc.lat.between(39.6, 42.3) & dc.lon.between(-81, -74.6)]; ax.scatter(dcp.geometry.x, dcp.geometry.y, s=6, color=MAROON, zorder=4)
+c1 = cc.drop_duplicates('eia_plant_code')
+c1 = c1[c1.state == 'PA']
+cg_ = gpd.GeoDataFrame(c1, geometry=gpd.points_from_xy(c1.lon, c1.lat), crs=4326).to_crs(5070)
+ax.scatter(cg_.geometry.x, cg_.geometry.y, s=60, marker='*', color='#e0b020', edgecolor=INK, lw=0.6, zorder=5)
+for r in cg_.itertuples():
+    nm = r.plant_name_eia.replace('TalenEnergy ', '').replace('FirstEnergy ', '')
+    ax.annotate(nm, (r.geometry.x, r.geometry.y), xytext=(6, -10) if 'Homer' in nm else ((-10, 8) if 'Bruce' in nm else (6, 4)), textcoords='offset points', fontsize=7, ha='right' if 'Bruce' in nm else 'left')
+b = pa[pa.STUSPS == 'PA'].total_bounds; ax.set_xlim(b[0] - 3e4, b[2] + 3e4); ax.set_ylim(b[1] - 3e4, b[3] + 3e4); ax.set_axis_off()
+ax.legend(handles=[Line2D([], [], color='#7d9bb5', label='Transmission ≥230 kV'), Line2D([], [], marker='o', ls='', color=MAROON, label='Data centre (OSM)'),
+                   Line2D([], [], marker='*', ls='', color='#e0b020', markeredgecolor=INK, markersize=9, label='Co-location / restart case')], loc='lower right', fontsize=7, frameon=True, facecolor='white', framealpha=0.92, edgecolor='#cccccc')
+ax.set_title('Pennsylvania co-location cases: plant sites with existing high-voltage interconnection', loc='left')
+save(fig, 'fig18_pa_cases')
+print('figures written:', sorted(os.listdir(FIG)))
+
+# ---------- Fig 19: fuel-mix vs within-fuel decomposition ----------
+Dc = pd.read_csv(os.path.join(OUT, 'c1_decomposition.csv')); Cf = pd.read_csv(os.path.join(OUT, 'c1_counterfactual_series.csv'))
+fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.9), gridspec_kw={'width_ratios': [1, 1.15]})
+ax = axes[0]; c = Cf[Cf.metric == 'd_ua']
+ax.plot(c.year, c.actual, color=INK, marker='o', ms=3, lw=1.6, label='Actual')
+ax.plot(c.year, c.shares_fixed_1970, color=MAROON, marker='s', ms=3, lw=1.3, label='Fuel shares fixed at 1970')
+ax.plot(c.year, c.distances_fixed_1970, color='#c0782b', marker='^', ms=3, lw=1.3, label='Within-fuel distances fixed at 1970')
+ax.axvline(1970, color='#bbb', lw=0.7, ls='--'); ax.set_ylabel('km to urban area ≥50k (MW-weighted)'); ax.set_ylim(0, None)
+ax.legend(fontsize=6.3, loc='lower left'); ax.set_title('a  Counterfactual series', loc='left')
+ax = axes[1]; per = Dc[(Dc.metric == 'd_ua') & Dc.y0.isin([1970, 1990, 2010]) & ~((Dc.y0 == 1970) & (Dc.y1 == 2025))]
+per = pd.concat([per, Dc[(Dc.metric == 'd_ua') & (Dc.y0 == 1970) & (Dc.y1 == 2025)]])
+lab = [f'{a}–{b}' for a, b in zip(per.y0, per.y1)]; x = np.arange(len(per))
+ax.bar(x - 0.18, per['mix'], 0.36, color='#c0782b', label='Fuel mix'); ax.bar(x + 0.18, per['within'], 0.36, color=MAROON, label='Siting within fuels')
+ax.plot(x, per['change'], 'D', color=INK, ms=5, label='Total change')
+ax.axhline(0, color='#999', lw=0.7); ax.set_xticks(x); ax.set_xticklabels(lab); ax.set_ylabel('Change in km'); ax.legend(fontsize=6.3)
+ax.set_title('b  Kitagawa decomposition', loc='left')
+fig.tight_layout(); save(fig, 'fig19_decomposition')
+
+# ---------- Fig 20: historical-geography test ----------
+Hh = pd.read_csv(os.path.join(OUT, 'c1_historical_geography.csv'))
+fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.5))
+for ax, col, t, k in [(axes[0], 'd_ua_2020', 'a  To 2020 urban areas (fixed)', 1), (axes[1], 'd_dense_same_year', 'b  To dense counties, same year', 1), (axes[2], 'share_within25_dense', 'c  Share ≤25 km of a dense county', 100)]:
+    for grp, cc, lb in [('all', INK, 'All'), ('all_ex_hydro', MAROON, 'Excl. hydro'), ('fossil', '#c0782b', 'Fossil')]:
+        s = Hh[Hh.group == grp]; ax.plot(s.year, s[col] * k, color=cc, marker='o', ms=2.5, label=lb)
+    ax.axvspan(1945, 1965, color='#eeeeee', lw=0); ax.set_title(t, loc='left', fontsize=8); ax.set_ylim(0, None)
+axes[0].set_ylabel('km (MW-weighted)'); axes[2].set_ylabel('%'); axes[0].legend(fontsize=6)
+fig.text(0.01, -0.03, 'Grey band: years with incomplete plant coverage (survivorship). Dense county = ≥150 people/km² in that census year; county population-weighted centroids.', fontsize=6)
+fig.tight_layout(); save(fig, 'fig20_historical_geography')
+print('fig19, fig20 written')

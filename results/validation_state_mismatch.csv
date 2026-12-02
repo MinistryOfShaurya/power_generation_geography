@@ -1,0 +1,32 @@
+plant_id,plant_name,state,STUSPS,lat,lon,coord_source
+707,Goat Rock,AL,GA,32.6096,-85.0795,EIA plant file
+729,Yonah,GA,SC,34.6821,-83.3418,EIA plant file
+1109,Keokuk,IA,IL,40.3965,-91.3719,EIA plant file
+1756,Saxon Falls,WI,MI,46.5392,-90.3742,EIA plant file
+2353,Wilder,VT,NH,43.667927,-72.303642,EIA plant file
+2830,Walter C Beckjord,OH,KY,38.9917,-84.2981,EIA plant file
+3082,John Day,OR,WA,45.71644,-120.69408,EIA plant file
+3084,McNary,OR,WA,45.9402,-119.2988,EIA plant file
+3394,Apalachia,TN,NC,35.167712,-84.295601,EIA plant file
+3745,Bellows Falls,VT,NH,43.1375,-72.4464,EIA plant file
+3895,The Dalles,OR,WA,45.614,-121.1346,EIA plant file
+4258,Greenup Hydro,OH,KY,38.6472,-82.8594,EIA plant file
+6483,Mcindoes,VT,NH,44.2603,-72.0592,EIA plant file
+6544,Dam No. 5 Hydro Station,WV,MD,39.605,-77.923055,EIA plant file
+6636,Lake Lynn Hydro Station,PA,WV,39.720278,-79.856111,EIA plant file
+7431,Dalles Dam North Fishway Project,OR,WA,45.614375,-121.136885,EIA plant file
+8902,Hoover Dam (AZ),AZ,NV,36.01551,-114.738006,EIA plant file
+50702,Salmon Falls,ME,NH,43.226977,-70.810888,EIA plant file
+55989,FPL Energy Vansycle LLC (OR),OR,WA,46.01279,-118.816246,EIA plant file
+57399,Cannelton Hydroelectric Plant,KY,IN,37.899722,-86.705833,EIA plant file
+61505,Huneke I CSG,MN,WI,44.726789,-92.669448,EIA plant file
+64097,Electric City Solar,MI,IN,41.75,-85.45,EIA plant file
+64670,Big Creek Solar LLC,AR,CA,34.870404,-117.965609,EIA plant file
+68028,Delta Solar Plant,LA,MS,33.794007,-90.713917,EIA plant file
+68288,Flag Run Solar,IN,KY,38.556,-85.201,EIA plant file
+68296,Mullin Creek #1 Generating Station,MO,KS,38.00595,-97.921656,EIA plant file
+68876,Okolona Solar,MS,KY,37.693,-87.549,EIA plant file
+69701,New Cumberland Hydroelectric Project,WV,OH,40.52821,-80.62574,EIA plant file
+69702,Pike Island Hydroelectric Project,OH,WV,40.151,-80.70569,EIA plant file
+70409,Hera Solar,VA,NC,36.167141,-81.503361,EIA plant file
+868,Dixon,IA,IL,40.560697,-91.397062,county pop-weighted centroid (2020)
