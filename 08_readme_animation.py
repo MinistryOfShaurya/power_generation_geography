@@ -28,6 +28,9 @@ states = gpd.read_file(os.path.join(PROC, 'states_2020.gpkg')).to_crs(5070)
 states = states[~states.STUSPS.isin(['AK', 'HI', 'PR', 'VI', 'GU', 'MP', 'AS'])]
 ua = gpd.read_file(os.path.join(PROC, 'urban_areas_2020.gpkg')).to_crs(5070); ua = ua[ua.pop2020 >= 50000]
 rel = pd.read_csv(os.path.join(OUT, 'c1_relative_sprawl.csv')); rel = rel[rel.group == 'all']
+r25 = rel.set_index('year').loc[2025]
+CAPTION = (f'Since 1970 the average megawatt moved {r25.cap_change_since_1970:.1f} km farther from cities\n'
+           f'while people moved {-r25.pop_change_since_1970:.1f} km closer: {r25.relative_sprawl_since_1970:.1f} km of relative sprawl.')
 pop = rel[rel.year <= 2020][['year', 'pop_d_ua']]
 
 pts = gpd.GeoDataFrame(pm, geometry=gpd.points_from_xy(*g.drop_duplicates('plant_id').set_index('plant_id')
@@ -83,8 +86,7 @@ def frame(y):
     fig.text(0.62, 0.93, f'{y}', color=INK, fontsize=34, fontweight='bold', va='center')
     fig.text(0.735, 0.945, f'{r.gw:,.0f} GW operating', color=MUTED, fontsize=13, va='center')
     fig.text(0.735, 0.885, f'average megawatt {r.d:.1f} km from a city', color=ACC, fontsize=13, va='center', fontweight='bold')
-    fig.text(0.62, 0.075, 'Since 1970 the average megawatt moved 11.0 km farther from cities\n'
-             'while people moved 2.6 km closer: 13.6 km of relative sprawl.', color=MUTED, fontsize=10.5, va='center')
+    fig.text(0.62, 0.075, CAPTION, color=MUTED, fontsize=10.5, va='center')
     buf = io.BytesIO(); fig.savefig(buf, dpi=100, facecolor=BG); plt.close(fig); buf.seek(0)
     return Image.open(buf).convert('RGB')
 

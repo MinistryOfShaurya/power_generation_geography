@@ -21,7 +21,7 @@
 |---|---|---|---|
 | Distance from the average megawatt to the nearest urban area (≥50,000 people) | 21.2 km | 32.2 km | `results/c1_capacity_weighted_metrics.csv` |
 | The same, excluding hydro | 14.0 km | 30.7 km | `results/c1_capacity_weighted_metrics.csv` |
-| Relative sprawl: plants' move minus people's move, since 1970 | | 13.6 km (19.3 km excl. hydro) | `results/c1_relative_sprawl.csv` |
+| Relative sprawl: plants' move minus people's move, since 1970 | | 13.8 km (19.5 km excl. hydro) | `results/c1_relative_sprawl.csv` |
 | Share of the fall in proximity caused by plants moving, not people | | about 80% | `results/c1_plants_vs_people.csv` |
 | Median data centre vs median resident to a ≥230 kV substation | | 4.0 km vs 7.3 km | `results/c2_datacenter_distance_summary.csv` |
 

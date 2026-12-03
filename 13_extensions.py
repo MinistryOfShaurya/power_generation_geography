@@ -28,7 +28,7 @@ G = g.merge(pl, on='plant_id', suffixes=('', '_p'))
 cp = pd.read_csv(os.path.join(PROC, 'county_pop_1950_2020.csv'), dtype={'fips': str})
 cen = pd.read_csv(os.path.join(RAW, 'census', 'CenPop2020_Mean_CO.txt'), encoding='utf-8-sig', dtype={'STATEFP': str, 'COUNTYFP': str})
 cen['fips'] = cen.STATEFP + cen.COUNTYFP
-cp = cp.merge(cen[['fips', 'LATITUDE', 'LONGITUDE']], on='fips').query("state_fips not in ['02','15']").reset_index(drop=True)
+cp = cp.merge(cen[['fips', 'LATITUDE', 'LONGITUDE']], on='fips').query("state_fips not in [2, 15]").reset_index(drop=True)
 ua = gpd.read_file(os.path.join(PROC, 'urban_areas_2020.gpkg')); ua = ua[ua.pop2020 >= 50000].to_crs(5070)
 uau = ua.geometry.union_all()
 cp['d_ua'] = gpd.GeoSeries(gpd.points_from_xy(cp.LONGITUDE, cp.LATITUDE), crs=4326).to_crs(5070).distance(uau).values / 1000

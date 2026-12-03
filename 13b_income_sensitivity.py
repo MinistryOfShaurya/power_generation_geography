@@ -17,7 +17,7 @@ SAI = {y: d.dropna(subset=['fips2020']).drop_duplicates('fips2020').set_index('f
 cp = pd.read_csv(os.path.join(PROC, 'county_pop_1950_2020.csv'), dtype={'fips': str})
 cen = pd.read_csv(os.path.join(RAW, 'census', 'CenPop2020_Mean_CO.txt'), encoding='utf-8-sig', dtype={'STATEFP': str, 'COUNTYFP': str})
 cen['fips'] = cen.STATEFP + cen.COUNTYFP
-ctr = cp.merge(cen[['fips', 'LATITUDE', 'LONGITUDE']], on='fips').query("state_fips not in ['02','15']").reset_index(drop=True)
+ctr = cp.merge(cen[['fips', 'LATITUDE', 'LONGITUDE']], on='fips').query("state_fips not in [2, 15]").reset_index(drop=True)
 ct = tree(ctr.LATITUDE.values, ctr.LONGITUDE.values)
 ru = pd.read_csv(os.path.join(PROC, 'county_rucc.csv'), dtype={'fips': str, 'fips2020': str})
 RU = {}

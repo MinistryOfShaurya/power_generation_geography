@@ -21,7 +21,7 @@ pl = pd.read_parquet(os.path.join(PROC, 'plant_geometry_metrics.parquet'))
 cp = pd.read_csv(os.path.join(PROC, 'county_pop_1950_2020.csv'), dtype={'fips': str})
 cen = pd.read_csv(os.path.join(RAW, 'census', 'CenPop2020_Mean_CO.txt'), encoding='utf-8-sig', dtype={'STATEFP': str, 'COUNTYFP': str})
 cen['fips'] = cen.STATEFP + cen.COUNTYFP
-cp = cp.merge(cen[['fips', 'LATITUDE', 'LONGITUDE']], on='fips').query("state_fips not in ['02','15']")
+cp = cp.merge(cen[['fips', 'LATITUDE', 'LONGITUDE']], on='fips').query("state_fips not in [2, 15]")
 for y in [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]:
     dense = cp[cp[f'pop{y}'] / cp.aland_km2 >= 150]
     pl[f'ddense_{y}'] = nearest_km(tree(dense.LATITUDE.values, dense.LONGITUDE.values), pl.lat.values, pl.lon.values)[0][:, 0]

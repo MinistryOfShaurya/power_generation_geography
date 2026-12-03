@@ -32,7 +32,7 @@ cen = pd.read_csv(os.path.join(RAW, 'census', 'CenPop2020_Mean_CO.txt'), encodin
 cen['fips'] = cen.STATEFP + cen.COUNTYFP
 cp = cp.merge(cen[['fips', 'LATITUDE', 'LONGITUDE']], on='fips', how='left')
 # counties without a 2020 centroid (CT pre-2022 counties are in CenPop2020, so this should be ~0)
-cp = cp[cp.LATITUDE.notna() & ~cp.state_fips.isin(['02', '15'])]
+cp = cp[cp.LATITUDE.notna() & ~cp.state_fips.isin([2, 15])]
 POPYEARS = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]
 def popcol(y): return 'pop%d' % min(max(1950, (y // 10) * 10), 2020)
 ctree = tree(cp.LATITUDE.values, cp.LONGITUDE.values)

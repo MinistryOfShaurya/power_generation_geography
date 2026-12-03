@@ -91,7 +91,7 @@ fig.tight_layout(); save(fig, 'fig21_relative_sprawl')
 cp = pd.read_csv(os.path.join(PROC, 'county_pop_1950_2020.csv'), dtype={'fips': str})
 cen = pd.read_csv(os.path.join(RAW, 'census', 'CenPop2020_Mean_CO.txt'), encoding='utf-8-sig', dtype={'STATEFP': str, 'COUNTYFP': str})
 cen['fips'] = cen.STATEFP + cen.COUNTYFP
-cp = cp.merge(cen[['fips', 'LATITUDE', 'LONGITUDE']], on='fips').query("state_fips not in ['02','15','72']")
+cp = cp.merge(cen[['fips', 'LATITUDE', 'LONGITUDE']], on='fips').query("state_fips not in [2, 15, 72]")
 cpg = gpd.GeoDataFrame(cp, geometry=gpd.points_from_xy(cp.LONGITUDE, cp.LATITUDE), crs=4326).to_crs(5070)
 j = gpd.sjoin_nearest(cpg[['fips', 'geometry']], ua_s[['UACE', 'geometry']], distance_col='dkm').drop_duplicates('fips')
 cp['d_ua_km'] = cp.fips.map(j.set_index('fips').dkm / 1000)
