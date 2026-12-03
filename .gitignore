@@ -8,3 +8,5 @@ data_processed/*
 data_raw/socio/popest/cc-est2020int-alldata.csv
 data_raw/socio/acs2023/acsdt5y2023-b17001.dat
 data_raw/hifld/transmission_lines.geojson
+# DOE LEAD 2022 county files (about 780 MB); 05c_host_counties.py downloads them on the first run
+data_raw/lead/

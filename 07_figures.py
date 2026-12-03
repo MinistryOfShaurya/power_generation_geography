@@ -67,6 +67,44 @@ scalebar(axes[0])
 fig.suptitle('US generating capacity in operation, 1950–2025', x=0.02, ha='left', fontweight='bold', fontsize=11)
 fig.tight_layout(rect=(0, 0.03, 1, 1)); fig.text(0.01, 0.005, FIG1_NOTE, fontsize=6.5, color='#444'); save(fig, 'fig01_fleet_maps')
 
+# ---------- Fig 26 (paper Figure 2): capacity added in each period, by distance to the nearest urban area ----------
+BANDS = [0, 0.001, 10, 25, 50, 100, 1e4]
+BLAB = ['Inside an urban area', '0–10 km', '10–25 km', '25–50 km', '50–100 km', 'Over 100 km']
+BCOL = ['#5c0f2a', '#a83a5c', '#d9798f', '#f0b9a8', '#9ec3dc', '#2b6ca3']
+PERIODS = [(1950, 1969), (1970, 1989), (1990, 2009), (2010, 2025)]
+pmd = pd.read_parquet(os.path.join(PROC, 'plant_geometry_metrics.parquet'))[['plant_id', 'd_ua_km']]
+add = g[g.status_class.isin(['operable', 'retired']) & g.open_year.notna()].merge(pmd, on='plant_id')
+fig = plt.figure(figsize=(7.2, 6.6))
+gs = fig.add_gridspec(3, 2, height_ratios=[1, 1, 0.62], hspace=0.2, wspace=0.02)
+shares, means, gws = [], [], []
+for k, (lo, hi) in enumerate(PERIODS):
+    ax = fig.add_subplot(gs[k // 2, k % 2]); basemap(ax)
+    a = add[add.open_year.between(lo, hi)]
+    pa = a.groupby('plant_id').agg(cap=('cap_mw', 'sum'), lat=('lat', 'first'), lon=('lon', 'first'), d=('d_ua_km', 'first')).reset_index()
+    pa = gpd.GeoDataFrame(pa, geometry=gpd.points_from_xy(pa.lon, pa.lat), crs=4326).to_crs(5070).sort_values('cap', ascending=False)
+    b = np.digitize(pa.d, BANDS[1:-1])
+    for j in range(6):
+        s = pa[b == j]; ax.scatter(s.geometry.x, s.geometry.y, s=size(s.cap), c=BCOL[j], alpha=0.75, linewidths=0.2, edgecolors='white', zorder=3)
+    ab = np.digitize(a.d_ua_km, BANDS[1:-1])
+    shares.append([a.cap_mw[ab == j].sum() / a.cap_mw.sum() for j in range(6)])
+    means.append(np.average(a.d_ua_km, weights=a.cap_mw)); gws.append(a.cap_mw.sum() / 1000)
+    ax.set_title(f'{lo}–{hi}', loc='left', fontsize=9.5)
+    ax.set_title(f'{gws[-1]:,.0f} GW added, mean {means[-1]:.0f} km to urban area', loc='right', fontsize=7, color='#444', fontweight='normal')
+scalebar(fig.axes[2])
+axb = fig.add_subplot(gs[2, :]); left = np.zeros(4); yy = np.arange(4)[::-1]
+for j in range(6):
+    v = np.array([sh[j] for sh in shares]) * 100
+    axb.barh(yy, v, left=left, color=BCOL[j], height=0.62, label=BLAB[j], edgecolor='white', linewidth=0.6)
+    for yk, lk, vk in zip(yy, left, v):
+        if vk >= 6: axb.text(lk + vk / 2, yk, f'{vk:.0f}%', ha='center', va='center', fontsize=6.5, color='white' if j in (0, 1, 5) else INK)
+    left += v
+axb.set_yticks(yy, [f'{lo}–{hi}' for lo, hi in PERIODS], fontsize=7.5); axb.set_xlim(0, 100); axb.set_xlabel('Share of capacity added in the period (%)', fontsize=7.5)
+axb.grid(False); axb.tick_params(axis='x', labelsize=7)
+axb.legend(ncol=6, fontsize=6.5, loc='lower center', bbox_to_anchor=(0.5, 1.0), handlelength=1.2, columnspacing=0.8, frameon=False)
+fig.text(0.01, 0.0, 'Units that opened in each period and remained in, or retired from, the federal record; units retired before about 1990 that never appeared in a surviving file '
+         'are missing, so 1950–1969 is incomplete. Distance from each plant to the nearest 2020 urban area (≥50,000 people, grey). ' + SRC, fontsize=6, color='#444', wrap=True)
+save(fig, 'fig26_new_capacity_by_distance')
+
 # ---------- Fig 2: capacity-weighted distance to urban area by fuel ----------
 st = res[res.kind == 'stock']
 fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.2), gridspec_kw={'width_ratios': [1, 1.25]})

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Full reproduction, in order. Run from the repository root:   bash run_all.sh
 # The project folder is found automatically (see paths.py if your data live elsewhere).
-# The 02a scripts download a Census/USDA file only if it is missing from data_raw/.
+# The 02a scripts download a Census/USDA file, and 05c the DOE LEAD files, only if missing from data_raw/.
 set -euo pipefail
 cd "$(dirname "$0")"
 step() { echo; echo "=== $1"; }
@@ -33,5 +33,12 @@ python 06_validation.py
 step "Pipeline 6: figures"
 python 07_figures.py
 python 14_supplement_figures.py
-python 08_readme_animation.py
+python 08a_concept_diagram.py
+python 08b_interactive_figures.py
+
+step "Pipeline 7: electricity demand and host counties"
+python 05a_demand_by_county.py
+python 05b_demand_weighted_metrics.py
+python 05c_host_counties.py
+python 05d_figures_demand_hosts.py
 echo; echo "Done. Tables in results/, figures in figures/."

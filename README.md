@@ -1,4 +1,6 @@
-# Generation Sprawl: Have US Power Plants Moved Away From Where People Live?
+# Generation Sprawl in the United States, 1950–2025
+
+**Power plant location, distance to demand and the energy burden of host counties**
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b6cb0?style=for-the-badge" alt="MIT License"></a>
@@ -8,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/generation_sprawl.gif" alt="US generating capacity 1950–2025 by fuel, and the mean distance of capacity and of population to the nearest urban area" width="900">
+  <img src="assets/concept.png" alt="Cities, power plants moving away from them along a lengthening transmission line, and the households beside the plants carrying the energy burden" width="760">
 </p>
 
 <p align="center"><em>Replication code and data for measuring how far US electricity generation sits from the people it serves, every decade from 1950 to 2025, using the tools transport geographers built for logistics sprawl.</em></p>
@@ -24,12 +26,20 @@
 | Relative sprawl: plants' move minus people's move, since 1970 | | 13.8 km (19.5 km excl. hydro) | `results/c1_relative_sprawl.csv` |
 | Share of the fall in proximity caused by plants moving, not people | | about 80% | `results/c1_plants_vs_people.csv` |
 | Median data centre vs median resident to a ≥230 kV substation | | 4.0 km vs 7.3 km | `results/c2_datacenter_distance_summary.csv` |
+| Relative sprawl since 1970 with electricity demand, not population, as the weight | | 11.3 km | `results/c1_demand_weighted_metrics.csv` |
+| Share of US capacity in counties holding more than twice their share of US demand (their share of population) | 60% (10%) | 62% (11%) | `results/c3_capacity_concentration.csv` |
+| Energy burden of households ≤80% of area median income: counties generating over 20× their own demand minus counties generating under half, same state and metro status (2020) | | +1.4 percentage points | `results/c3_host_costs_by_export_ratio.csv` |
 
 <p align="center">
   <img src="figures/fig02_distance_to_urban_by_fuel.png" alt="Distance to the nearest urban area by fuel" width="46%">
-  <img src="figures/fig21_relative_sprawl.png" alt="Relative generation sprawl" width="46%">
+  <img src="figures/fig21_relative_sprawl.png" alt="Mean distance from capacity and from residents to the nearest urban area, and relative generation sprawl" width="46%">
 </p>
-<p align="center"><sub>Left: distance from capacity to the nearest urban area, by fuel (paper Figure 3). Right: plants against people (paper Figure 6).</sub></p>
+<p align="center"><sub>Left: distance from capacity to the nearest urban area, by fuel (paper Figure 3). Right: capacity against population, and relative generation sprawl since 1970 (paper Figure 6).</sub></p>
+
+<p align="center">
+  <img src="figures/fig28_host_counties.png" alt="Concentration of generation in surplus counties and household energy costs" width="760">
+</p>
+<p align="center"><sub>Counties whose share of US capacity exceeds their share of US electricity demand, and household energy costs in the counties that host generation (paper Figure 14).</sub></p>
 
 ---
 
@@ -48,13 +58,16 @@
 | matplotlib | 3.11.2 | figures |
 | openpyxl, xlrd | 3.1.5, 2.0.2 | EIA and Census Excel files (.xlsx, .xls) |
 | pyarrow | 26.0.1 | Parquet files |
-| requests | 2.34.2 | fetching the two Census files that are too big for GitHub |
+| requests | 2.34.2 | fetching the Census and DOE LEAD files that are too big for GitHub |
+| statsmodels | 0.15.0 | host-county regressions (weighted least squares, clustered errors) |
+| plotly | 5.24.1 | interactive figures on this page |
+| playwright (optional) | 1.63.0 | PNG previews of the interactive figures |
 
 Pinned versions are in `requirements.txt`.
 
 **Tested on:** Ubuntu 24.04 LTS (x86_64), Python 3.13: full run from raw data.
 **Hardware:** a normal laptop. No GPU.
-**Internet:** needed once, on the first run, to fetch two Census files (about 300 MB) that are over GitHub's file-size limit. Everything else is in the repository.
+**Internet:** needed once, on the first run, to fetch two Census files (about 300 MB) and the DOE LEAD county files (about 780 MB unzipped) that are over GitHub's file-size limit. Everything else is in the repository.
 
 ## 2. Installation
 
@@ -90,9 +103,9 @@ Run from the repository root:
 bash run_all.sh
 ```
 
-This runs six pipelines in order. Later steps read the outputs of earlier ones, so keep the order.
+This runs seven pipelines in order. Later steps read the outputs of earlier ones, so keep the order.
 
-**Expected run time:** about 15 minutes on a normal computer, plus the one-time download of two Census files.
+**Expected run time:** about 15 minutes on a normal computer (Pipeline 7 takes about a minute and a half of that), plus the one-time downloads.
 
 **Checking your run against ours:** copy the shipped tables first, run, then compare:
 
@@ -161,14 +174,26 @@ Cleans the raw files into `data_processed/`.
 |---|---|
 | `07_figures.py` | `figures/fig*.png` and `.pdf` |
 | `14_supplement_figures.py` | `figures/supp/` (map atlas) and the remaining paper figures |
-| `08_readme_animation.py` | `assets/generation_sprawl.gif`, the animation at the top of this page (last frame also as `.png`) |
+| `08a_concept_diagram.py` | `assets/concept.png` (the drawing at the top of this page; schematic, not to scale) |
+| `08b_interactive_figures.py` | `figures/interactive/` (Sankey diagram and county map as HTML, with PNG previews) |
+
+### Pipeline 7: electricity demand and host counties
+
+People are not the same as electricity demand, so this pipeline rebuilds county electricity demand for 1960–2024, repeats the population-based measures with demand as the weight, and asks what the counties that host generation look like.
+
+| Script | What it does | Outputs |
+|---|---|---|
+| `05a_demand_by_county.py` | County electricity demand by customer class, 1960–2024: each state's sales by class (EIA SEDS) shared to counties by population, industrial sales by manufacturing and mining employment (County Business Patterns). Checked against reported zone loads (PJM, MISO, CAISO, 2019–2023), against the change in PJM zone loads (2015–2023), and against each state's net interstate electricity flow | `data_processed/county_demand_1960_2024.parquet`, `validation_demand_zone_loads.csv`, `validation_demand_zone_trends.csv`, `validation_state_flows.csv` (and `_detail` files) |
+| `05b_demand_weighted_metrics.py` | Relative sprawl, people within 50 km and distance to the nearest plant ≥50 MW, with total, residential, commercial or industrial demand as the weight; the plants-versus-demand split | `c1_demand_weighted_metrics.csv`, `c1_demand_plants_vs_demand.csv` |
+| `05c_host_counties.py` | Concentration of capacity relative to demand, 1970–2025; 2020 county net generation ÷ own demand against household income, electricity spending and energy burden (DOE LEAD 2022), within state and metro status, eight specifications, by ratio band and by main fuel | `c3_capacity_concentration.csv`, `c3_host_county_profile_2020.csv`, `c3_host_costs_specifications.csv`, `c3_host_costs_by_export_ratio.csv`, `c3_host_costs_by_fuel.csv` |
+| `05d_figures_demand_hosts.py` | Figures for this pipeline | `figures/fig27_distance_to_demand`, `figures/fig28_host_counties`, `figures/supp/S21_zone_trends_pjm.png` |
 
 ### Where each figure and table in the paper comes from
 
 | Paper | File |
 |---|---|
 | Figure 1, Figures S1–S10 | Method diagrams (drawn, not computed) |
-| Figure 2 | `figures/fig01_fleet_maps.png` |
+| Figure 2 | `figures/fig26_new_capacity_by_distance.png` |
 | Figure 3 | `figures/fig02_distance_to_urban_by_fuel.png` |
 | Figure 4 | `figures/fig22_cdf_capacity_population.png` |
 | Figure 5 | `figures/fig19_decomposition.png` |
@@ -176,29 +201,34 @@ Cleans the raw files into `data_processed/`.
 | Figure 7 | `figures/fig23_plants_vs_people.png` |
 | Figure 8 | `figures/fig03_three_distance_views.png` |
 | Figure 9 | `figures/fig20_historical_geography.png` |
-| Figure 10 | `figures/fig06_queue_vs_fleet.png` |
-| Figure 11 | `figures/fig09_datacentre_ecdf.png` |
-| Figure 12 | `figures/fig25_within_ua_datacentres.png` |
-| Figure 13 | `figures/fig24_preopening_income.png` |
-| Figures S11–S16 | `figures/supp/S01_decades_coal.png` … `S06_decades_solar.png` |
-| Figure S17 | `figures/supp/S14_distance_bands.png` |
-| Figure S18 | `figures/supp/S15_fleet2025_by_vintage.png` |
-| Figure S19 | `figures/supp/S20_county_pop_change.png` |
-| Figure S20 | `figures/fig17_generation_weighted.png` |
-| Figure S21 | `figures/fig04_capacity_share_bands.png` |
-| Figure S22 | `figures/fig05_vintage_heatmap.png` |
-| Figure S23 | `figures/fig08_datacentre_map.png` |
-| Figures S24–S26 | `figures/supp/S17_dc_NorthernVirginia.png`, `S18_dc_Phoenix.png`, `S19_dc_Dallas.png` |
-| Figure S27 | `figures/fig10_datacentre_matched.png` |
-| Figure S28 | `figures/fig18_pa_cases.png` |
-| Figure S29 | `figures/fig07_queue_maps.png` |
-| Figure S30 | `figures/supp/S16_preopening_income_map.png` |
-| Figure S31 | `figures/fig15_survivorship.png` |
-| Figure S32 | `figures/fig16_sensitivity.png` |
+| Figure 10 | `figures/fig27_distance_to_demand.png` |
+| Figure 11 | `figures/fig06_queue_vs_fleet.png` |
+| Figure 12 | `figures/fig09_datacentre_ecdf.png` |
+| Figure 13 | `figures/fig25_within_ua_datacentres.png` |
+| Figure 14 | `figures/fig28_host_counties.png` |
+| Figure 15 | `figures/fig24_preopening_income.png` |
+| Figure S11 | `figures/fig01_fleet_maps.png` |
+| Figures S12–S17 | `figures/supp/S01_decades_coal.png` … `S06_decades_solar.png` |
+| Figure S18 | `figures/supp/S14_distance_bands.png` |
+| Figure S19 | `figures/supp/S15_fleet2025_by_vintage.png` |
+| Figure S20 | `figures/supp/S20_county_pop_change.png` |
+| Figure S21 | `figures/fig17_generation_weighted.png` |
+| Figure S22 | `figures/fig04_capacity_share_bands.png` |
+| Figure S23 | `figures/fig05_vintage_heatmap.png` |
+| Figure S24 | `figures/fig08_datacentre_map.png` |
+| Figures S25–S27 | `figures/supp/S17_dc_NorthernVirginia.png`, `S18_dc_Phoenix.png`, `S19_dc_Dallas.png` |
+| Figure S28 | `figures/fig10_datacentre_matched.png` |
+| Figure S29 | `figures/fig18_pa_cases.png` |
+| Figure S30 | `figures/fig07_queue_maps.png` |
+| Figure S31 | `figures/supp/S16_preopening_income_map.png` |
+| Figure S32 | `figures/fig15_survivorship.png` |
+| Figure S33 | `figures/fig16_sensitivity.png` |
+| Figure S34 | `figures/supp/S21_zone_trends_pjm.png` |
 | Table 2 | `c1_capacity_weighted_metrics.csv`, `c1_people_to_plants.csv`, `c1_relative_sprawl.csv` |
 | Table 3, Table S7 | `c1_decomposition.csv` |
 | Table 4 | `c2_datacenter_distance_summary.csv` |
-| Table 5, Table S9 | `c3_preopening_income.csv` |
+| Table 5 | `c3_host_county_profile_2020.csv` |
+| Table 6, Table S9 | `c3_preopening_income.csv` |
 | Table S2 | `validation_capacity_vs_eia.csv` |
 | Tables S3, S4 | `c1_capacity_weighted_metrics.csv` (`kind` = vintage / stock) |
 | Table S5 | `c2_colocation_case_features.csv` |
@@ -206,6 +236,12 @@ Cleans the raw files into `data_processed/`.
 | Table S8 | `validation_cirillo_check.csv` |
 | Table S10 | `c1_barycentre.csv` |
 | Table S11 | `c3_preopening_income_sensitivity.csv` |
+| Table S12 | `validation_demand_zone_loads.csv`, `validation_demand_zone_trends.csv` |
+| Table S13 | `c1_demand_weighted_metrics.csv`, `c1_demand_plants_vs_demand.csv` |
+| Table S14 | `validation_state_flows.csv` |
+| Table S15 | `c3_capacity_concentration.csv` |
+| Table S16 | `c3_host_costs_specifications.csv` |
+| Table S17 | `c3_host_costs_by_export_ratio.csv`, `c3_host_costs_by_fuel.csv` |
 
 All result files are in `results/`. `figures/supp/` also holds regional close-up maps (S07–S13) that are not in the paper.
 
@@ -219,21 +255,23 @@ All result files are in `results/`. `figures/supp/` also holds regional close-up
 ├── 01_*.py, 02*_*.py         # Pipeline 1: build the inputs
 ├── 03*_*.py, 04_*.py, 13*_*.py   # Pipelines 2–4: the analysis
 ├── 03b_*.py, 06*_*.py        # Pipeline 5: checks
-├── 07_figures.py, 14_*.py, 08_readme_animation.py   # Pipeline 6: figures
+├── 07_figures.py, 14_*.py, 08*_*.py   # Pipeline 6: figures
+├── 05*_*.py                  # Pipeline 7: electricity demand and host counties
 │
 ├── data_raw/                 # Source files, as downloaded (see Data sources)
 ├── data_processed/           # Built by Pipeline 1 (not stored in git)
 ├── results/                  # Result tables behind every number in the paper
 ├── figures/                  # Paper and supplement figures (PNG + PDF)
-│   └── supp/                 # Supplementary map atlas
-├── assets/                   # Fonts used in the figures (SIL Open Font Licence) and the README animation
+│   ├── supp/                 # Supplementary map atlas
+│   └── interactive/          # Interactive HTML figures and their previews
+├── assets/                   # Fonts used in the figures (SIL Open Font Licence) and the drawing at the top of this page
 ├── requirements.txt
 └── LICENSE
 ```
 
 ## Data sources
 
-All sources are public. Files were downloaded on 2 December 2026.
+All sources are public. Files were downloaded on 2–3 December 2026.
 
 ### Power plants: `data_raw/eia860_2025/`, `eia860_hist/`, `eia860a/`, `eia860b/`, `eia923/`, `eia860m/`, `mer_t0707a.csv`
 
@@ -278,11 +316,39 @@ Two files are not stored because they are over 100 MB. The scripts download them
 
 OpenStreetMap and Wikidata change every day, so the saved extracts are the ones the paper used.
 
+### Electricity demand and household energy costs: `data_raw/eia_seds/`, `cbp/`, `zone_loads/`, `lead/`
+
+| Item | Description | Source |
+|---|---|---|
+| `eia_seds/use_all_phy.csv`, `use_all_btu.csv`, `codes.csv` | State Energy Data System, 1960–2024: electricity sales by customer class, and net interstate flows | https://www.eia.gov/state/seds/ |
+| `cbp/cbp86co.zip` … `cbp19co.zip` | County Business Patterns, 1986, 1990, 2000, 2010 and 2019: manufacturing and mining employment (read from the zip files) | https://www.census.gov/programs-surveys/cbp.html |
+| `zone_loads/{PJM,MISO,CAISO,ERCOT}/02_load_by_zone_and_class.xlsx`, `zone_loads/county_to_iso_or_city.csv` | Annual load by zone and customer class, and the share of each county in each zone, from Feng and You's Data-Center-Equality v1.0.0. The ERCOT file has no reported totals for 2019–2023, so the check uses PJM, MISO and CAISO | https://doi.org/10.5281/zenodo.23019736 |
+| `lead/` (not stored; downloaded on the first run) | DOE Low-Income Energy Affordability Data (LEAD) Tool, 2022 update: county household income and energy spending by area-median-income band | https://data.openei.org/submissions/6219 |
+
+---
+
+## Interactive figures
+
+Static previews are shown below. Click a preview to open the **interactive version**: the Sankey diagram has a fuel selector and the county map has a layer selector (generation against own demand, household electricity spending, low-income energy burden).
+
+If the hosted links do not open, download the files from [`figures/interactive/`](figures/interactive/) and open them in a browser. They are self-contained HTML and need no server.
+
+<p align="center">
+  <a href="https://rawcdn.githack.com/MinistryOfShaurya/power_generation_geography/main/figures/interactive/capacity_added_sankey.html">
+    <img src="figures/interactive/capacity_added_sankey.png" alt="Capacity added by period and distance band" width="48%">
+  </a>
+  <a href="https://rawcdn.githack.com/MinistryOfShaurya/power_generation_geography/main/figures/interactive/host_counties_map.html">
+    <img src="figures/interactive/host_counties_map.png" alt="County net generation against own demand, 2020" width="48%">
+  </a>
+</p>
+
+---
+
 ## License
 
 The code is released under the [MIT License](LICENSE).
 
-The data come from public sources, and their own terms apply. EIA, Census, USDA and USGS data are US government works. The OpenStreetMap extract and the IM3 atlas are under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/), and so is any data-centre layer built from them. Wikidata is CC0. The figure font, Source Sans 3, is under the SIL Open Font License (`assets/fonts/OFL.txt`).
+The data come from public sources, and their own terms apply. EIA, Census, USDA and USGS data are US government works. The OpenStreetMap extract and the IM3 atlas are under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/), and so is any data-centre layer built from them. Wikidata is CC0. SEDS and County Business Patterns are US government works. The zone-load files come from Feng and You's Data-Center-Equality repository under the MIT License (notice in `data_raw/zone_loads/LICENSE_Data-Center-Equality.txt`). The DOE LEAD data are under CC BY 4.0. The figure font, Source Sans 3, is under the SIL Open Font License (`assets/fonts/OFL.txt`).
 
 
 ## Contact
