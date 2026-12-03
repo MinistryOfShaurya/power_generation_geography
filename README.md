@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/generation_sprawl.gif" alt="US power plants 1950–2025, coloured by distance to the nearest city, and the growing gap between plants and people" width="900">
+  <img src="assets/generation_sprawl.gif" alt="US generating capacity 1950–2025 by fuel, and the mean distance of capacity and of population to the nearest urban area" width="900">
 </p>
 
 <p align="center"><em>Replication code and data for measuring how far US electricity generation sits from the people it serves, every decade from 1950 to 2025, using the tools transport geographers built for logistics sprawl.</em></p>
