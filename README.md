@@ -217,6 +217,8 @@ The county map reads the county table written by `05c_host_counties.py`. Both HT
 
 ### Where each figure and table in the paper comes from
 
+Every figure is also saved as PDF (vector) beside the PNG. `figstyle.py` holds the page widths (90, 140 and 190 mm) and the finishing: no gridlines, a letter on each panel and no title, and no notes or sources in the image (they are in the captions). It also sets the type (Helvetica or Arial, 5.5 to 7 pt), the line weights and the palette: red for the subject of a figure, blue for the comparison, then teal, ochre and purple; each fuel keeps one colour in every figure (`common.py`).
+
 | Paper | File |
 |---|---|
 | Figure 1, Figures S1–S10 | Method diagrams (drawn, not computed) |
@@ -256,7 +258,7 @@ The county map reads the county table written by `05c_host_counties.py`. Both HT
 | Figure S38 | `figures/fig25_within_ua_datacentres.png` |
 | Figure S39 | `figures/fig24_preopening_income.png` |
 | Figure S40 | `figures/fig32_host_income.png` |
-| Table 2 | `c1_capacity_weighted_metrics.csv`, `c1_generation_weighted_series.csv`, `c1_people_to_plants.csv`, `c1_relative_sprawl.csv` |
+| Table 2a, Table 2b | `c1_capacity_weighted_metrics.csv`, `c1_resident_distance_bounds.csv`, `c1_generation_weighted_series.csv`, `c1_people_to_plants.csv`, `c1_relative_sprawl.csv` |
 | Table 3, Table S7 | `c1_decomposition.csv` |
 | Table 4 | `c2_datacenter_distance_summary.csv` |
 | Table 5 | `c3_host_county_profile_2020.csv` |
@@ -304,6 +306,7 @@ All result files are in `results/`. `figures/supp/` also holds regional close-up
 .
 ├── paths.py                  # Where the project lives (found automatically)
 ├── common.py                 # Shared helpers: fuel classes and colours, distance functions
+├── figstyle.py               # How figures are finished and saved (page widths, no notes in the image)
 ├── run_all.sh                # Runs everything in order
 ├── 01_*.py, 02*_*.py         # Pipeline 1: build the inputs
 ├── 03*_*.py, 04_*.py, 13*_*.py   # Pipelines 2–4: the analysis

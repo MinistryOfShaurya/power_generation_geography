@@ -36,6 +36,9 @@ The fleet build was made independent of the machine and the whole pipeline was r
 | Queue against fleet split into resource mix and siting within resources; requests by year of entry | `04b_queue_decomposition.py` (new) | nearly all of the 11.5 km difference is siting within resources |
 | Change in income of the 2020 host counties, 1989–2023, as one test | `05f_host_evolution.py` | `c3_host_income_change.csv` |
 | `run_all.sh` checks for inputs that are not fetched automatically; `03e` and `03f` run without the HISDAC-US rasters | `run_all.sh`, `03e_generation_weighted.py`, `03f_change_intervals.py` | none |
+| Figures restyled: no gridlines, panel letters in place of titles, notes and sources moved to the captions, page widths in mm, vector PDF saved beside PNG | `figstyle.py` (new), `07_figures.py`, `14_supplement_figures.py`, `05d_figures_demand_hosts.py`, `05g_figures_host_evolution.py` | figures only |
+| Figure type, line weights and palette set in one place (Helvetica or Arial at 5.5 to 7 pt; red, blue, teal, ochre, purple in place of the single dark red); axis and legend labels written out in full | `figstyle.py`, `07_figures.py`, `14_supplement_figures.py`, `05d_figures_demand_hosts.py`, `05g_figures_host_evolution.py` | figures only |
+| Plant-resampling bands on Figures 3a and 8a; size key on Figure 2; Figure 9a and 9b on one scale; Figure 12 in matched resource classes; residents curve in Figure 13c; like-for-like contrast in Figure 14c | `07_figures.py`, `05d_figures_demand_hosts.py` | figures only |
 | The host-county figure has three panels (share, fuel mix, persistence); income against comparable counties is a separate figure | `05g_figures_host_evolution.py` | `fig31_host_evolution`, `fig32_host_income`; figures only |
 | Figure 9b marks the points measured against 2015 land; Figure 11 shows averaged factors and reported output by interconnection, with the axis in km | `07_figures.py` | figures only |
 
