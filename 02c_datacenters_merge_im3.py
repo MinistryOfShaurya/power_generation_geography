@@ -1,5 +1,5 @@
 """02c_datacenters_merge_im3.py -- merge the PNNL IM3 Open Source Data Center Atlas (v2026.11.02, OSM-derived,
-supplied by Shaurya as qxpk8-yae09.zip) with this project's own OSM + Wikidata extract.
+archive qxpk8-yae09.zip) with this project's own OSM + Wikidata extract.
 Input:  data_raw/im3/qxpk8-yae09/im3_open_source_data_center_atlas_v2026.11.02/*.csv
         data_processed/data_centers_osm_wikidata.gpkg (copy of the 02b output)
 Rules:  (1) IM3 rows are collapsed to one record per OSM id (county-straddling duplicates); (2) an IM3 record and an
