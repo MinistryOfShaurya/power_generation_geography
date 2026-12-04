@@ -1,6 +1,6 @@
 # Generation Sprawl in the United States, 1950–2025
 
-**Power plant location, distance to demand and the energy burden of host counties**
+**How generating capacity shifted relative to urban areas**
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b6cb0?style=for-the-badge" alt="MIT License"></a>
@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <img src="assets/concept.png" alt="Cities, power plants moving away from them along a lengthening transmission line, and the households beside the plants carrying the energy burden" width="760">
+  <img src="assets/concept.png" alt="Cities, generating capacity moving away from them along a lengthening transmission line, a tape measure comparing the distance then and now, and households beside the plants carrying the energy burden" width="760">
 </p>
 
-<p align="center"><em>Replication code and data for measuring how far US electricity generation sits from the people it serves, every decade from 1950 to 2025.</em></p>
+<p align="center"><em>Replication code and data for measuring how far US generating capacity sits from cities and their residents, every decade from 1950 to 2025.</em></p>
 
 ---
 
@@ -26,7 +26,8 @@
 | Relative sprawl: plants' move minus people's move, since 1970 | | 13.8 km (19.5 km excl. hydro) | `results/c1_relative_sprawl.csv` |
 | Share of the fall in proximity caused by plants moving, not people | | about 80% | `results/c1_plants_vs_people.csv` |
 | Median data centre vs median resident to a ≥230 kV substation | | 4.0 km vs 7.3 km | `results/c2_datacenter_distance_summary.csv` |
-| Relative sprawl since 1970 with electricity demand, not population, as the weight | | 11.3 km | `results/c1_demand_weighted_metrics.csv` |
+| Relative sprawl since 1970 with modelled electricity demand, not population, as the weight (the sign is robust; the size depends on the demand model) | | 11.3 km | `results/c1_demand_weighted_metrics.csv` |
+| Mean distance counting plants, not megawatts: all plants (plants of 20 MW or more) | 43.2 km (27.6 km) | 29.7 km (39.1 km) | `results/validation_sensitivity.csv` |
 | Share of US capacity in counties holding more than twice their share of US demand (their share of population) | 60% (10%) | 62% (11%) | `results/c3_capacity_concentration.csv` |
 | Energy burden of households ≤80% of area median income: counties generating over 20× their own demand minus counties generating under half, same state and metro status (2020) | | +1.4 percentage points | `results/c3_host_costs_by_export_ratio.csv` |
 
@@ -62,6 +63,7 @@
 | statsmodels | 0.15.0 | host-county regressions (weighted least squares, clustered errors) |
 | plotly | 5.24.1 | interactive figures on this page |
 | playwright (optional) | 1.63.0 | PNG previews of the interactive figures |
+| python-pptx (optional) | 1.0.2 | the drawing at the top of this page as editable PowerPoint shapes |
 
 Pinned versions are in `requirements.txt`.
 
@@ -190,7 +192,7 @@ People are not the same as electricity demand, so this pipeline rebuilds county 
 
 | Script | Outputs |
 |---|---|
-| `08a_concept_diagram.py` | `assets/concept.png` (the drawing at the top of this page; schematic, not to scale) |
+| `08a_concept_diagram.py` | `assets/concept.png` (the drawing at the top of this page; schematic, not to scale) and `assets/concept_editable.pptx` (the same drawing as editable PowerPoint shapes, one group per element) |
 | `08b_interactive_figures.py` | `figures/interactive/` (Sankey diagram and county map as HTML, with PNG previews) |
 
 The county map reads the county table written by `05c_host_counties.py`. Both HTML pages are self-contained and open offline.

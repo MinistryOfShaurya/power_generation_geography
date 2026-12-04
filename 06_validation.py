@@ -107,6 +107,10 @@ for y in YEARS:
     S.append(dict(year=y, variant='all 2020 urban areas (incl. <50k)', gw=s.cap_mw.sum() / 1000, d_ua=np.average(s.d_uaall, weights=s.cap_mw)))
     S.append(dict(year=y, variant='unweighted plant mean (count, not MW)', gw=s.cap_mw.sum() / 1000,
                   d_ua=s.drop_duplicates('plant_id').d_ua_km.mean(), pop50=s.drop_duplicates('plant_id')[f'pop50_{py}'].mean()))
+    # the same count-based mean for plants of at least 20 MW in that year: the fall above comes from plants under 5 MW
+    big = s[s.groupby('plant_id').cap_mw.transform('sum') >= 20].drop_duplicates('plant_id')
+    S.append(dict(year=y, variant='unweighted plant mean, plants >=20 MW', gw=s[s.plant_id.isin(big.plant_id)].cap_mw.sum() / 1000,
+                  d_ua=big.d_ua_km.mean(), pop50=big[f'pop50_{py}'].mean()))
 S = pd.DataFrame(S); S.to_csv(os.path.join(OUT, 'validation_sensitivity.csv'), index=False)
 pd.set_option('display.width', 250)
 print(A.round(4).to_string()); print(pd.Series(cvals))

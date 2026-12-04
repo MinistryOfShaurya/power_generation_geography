@@ -286,9 +286,9 @@ SV = pd.read_csv(os.path.join(OUT, 'validation_sensitivity.csv'))
 fig, ax = plt.subplots(figsize=(5.5, 3.0))
 cols = {'baseline (all fuels, UA>=50k 2020, backfill on)': INK, 'excluding hydro': MAROON, 'no backfilled units': '#c0782b', 'plants >=100 MW only': '#2f6fa7',
         '2010 urbanized areas instead of 2020 UA>=50k': '#3f9e8c', 'exclude county-centroid coordinates': '#8fb04a', 'all 2020 urban areas (incl. <50k)': '#9a9a9a',
-        'unweighted plant mean (count, not MW)': '#e0b020'}
+        'unweighted plant mean (count, not MW)': '#e0b020', 'unweighted plant mean, plants >=20 MW': '#e0b020'}
 for k, c in cols.items():
-    s = SV[SV.variant == k]; ax.plot(s.year, s.d_ua, color=c, marker='o', ms=2.5, lw=1.2, label=k)
+    s = SV[SV.variant == k]; ax.plot(s.year, s.d_ua, color=c, marker='o', ms=2.5, lw=1.2, label=k, ls='--' if '>=20 MW' in k else '-')
 ax.set_ylabel('Mean distance to urban area (km)'); ax.legend(fontsize=6, loc='upper left', bbox_to_anchor=(1, 1)); ax.set_ylim(0, None)
 ax.set_title('Sensitivity of the headline distance series', loc='left')
 fig.tight_layout(); save(fig, 'fig16_sensitivity')
