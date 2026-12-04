@@ -102,6 +102,10 @@ for y in YEARS:
         S.append(dict(year=y, variant=name, gw=s.cap_mw.sum() / 1000, d_ua=np.average(s.d_ua_km, weights=s.cap_mw),
                       pop50=np.average(s[f'pop50_{py}'], weights=s.cap_mw), pop25=np.average(s[f'pop25_{py}'], weights=s.cap_mw),
                       pop100=np.average(s[f'pop100_{py}'], weights=s.cap_mw), share_within_25km_ua=np.average(s.d_ua_km <= 25, weights=s.cap_mw)))
+    s = operating(G, y, as_listed=False)      # every unit with the fuel class and nameplate of its last listing, as in the first version
+    S.append(dict(year=y, variant='fuel class and nameplate as last reported', gw=s.cap_mw.sum() / 1000, d_ua=np.average(s.d_ua_km, weights=s.cap_mw),
+                  pop50=np.average(s[f'pop50_{py}'], weights=s.cap_mw), pop25=np.average(s[f'pop25_{py}'], weights=s.cap_mw),
+                  pop100=np.average(s[f'pop100_{py}'], weights=s.cap_mw), share_within_25km_ua=np.average(s.d_ua_km <= 25, weights=s.cap_mw)))
     s = st_
     S.append(dict(year=y, variant='2010 urbanized areas instead of 2020 UA>=50k', gw=s.cap_mw.sum() / 1000, d_ua=np.average(s.d_ua10, weights=s.cap_mw)))
     S.append(dict(year=y, variant='all 2020 urban areas (incl. <50k)', gw=s.cap_mw.sum() / 1000, d_ua=np.average(s.d_uaall, weights=s.cap_mw)))

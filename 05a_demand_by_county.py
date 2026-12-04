@@ -139,13 +139,20 @@ flow, sales, loss = series(b, 'ELISB'), series(b, 'ESTCB'), series(b, 'LOTCB'); 
 ST = sorted(set(AB.values()))
 need = (sales + loss).loc[ST]
 g = pd.read_parquet(os.path.join(PROC, 'generators.parquet')); g = g[g.lat.notna() & g.cap_mw.gt(0) & ~g.state.isin(['AK', 'HI'])]
+fu = os.path.join(PROC, 'unit_output_estimates.parquet'); UO = pd.read_parquet(fu) if os.path.exists(fu) else None
 rows = []
 for y in [1970, 1980, 1990, 2000, 2010, 2020, 2024]:
     cap = operating(g, y).groupby('state').cap_mw.sum().reindex(ST).fillna(0)
     dem = sales_kwh.loc[ST, str(y)]
     surplus = cap / cap.sum() - dem / dem.sum(); nf = flow.loc[ST, str(y)] / need[str(y)].sum()
     keep = nf.abs() > 0.001
-    rows.append(dict(year=y, states=len(ST), sign_agreement=(np.sign(surplus) == np.sign(-nf))[keep].mean(),
-                     corr_surplus_vs_net_exports=np.corrcoef(surplus, -nf)[0, 1]))
+    r = dict(year=y, states=len(ST), sign_agreement=(np.sign(surplus) == np.sign(-nf))[keep].mean(),
+             corr_surplus_vs_net_exports=np.corrcoef(surplus, -nf)[0, 1])
+    # the same with electricity produced instead of nameplate: flows are energy, and a megawatt of wind is not a megawatt of nuclear.
+    # Output is nameplate x one national capacity factor per fuel and year (03e), so no state-level generation data enters.
+    if UO is not None:
+        o = UO[UO.year == (2025 if y == 2024 else y)].groupby('state').gen.sum().reindex(ST).fillna(0); so = o / o.sum() - dem / dem.sum()
+        r.update(sign_agreement_output=(np.sign(so) == np.sign(-nf))[keep].mean(), corr_output_surplus_vs_net_exports=np.corrcoef(so, -nf)[0, 1])
+    rows.append(r)
 F = pd.DataFrame(rows); F.to_csv(os.path.join(OUT, 'validation_state_flows.csv'), index=False)
 print(F.round(3).to_string(index=False))

@@ -4,11 +4,11 @@ figures/interactive/capacity_added_sankey.html     : capacity added in each peri
                                                      with a fuel selector (self-contained HTML; static preview .png)
 figures/interactive/host_counties_map.html         : county generation / own demand (2020), electricity spending and
                                                      low-income energy burden (2022), with a layer selector (static preview .png)
-The PNG previews need Playwright with Chromium; without it only the HTML files are written.
-Both pages are self-contained and work offline: the base geography of the county map (assets/topojson/usa_110m.json, from
-sane-topojson, MIT licence) is embedded in the page.
+The PNG previews are taken with Playwright and Chromium, or with an installed Chrome or Chromium when Playwright is absent.
+Both pages are self-contained and work offline: the typeface and the base geography of the county map (assets/topojson/usa_110m.json, from
+sane-topojson, MIT licence) are embedded in the page.
 """
-import os, sys, json, warnings
+import os, sys, json, base64, shutil, subprocess, tempfile, warnings
 import numpy as np, pandas as pd, geopandas as gpd
 warnings.filterwarnings('ignore')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -46,12 +46,12 @@ for k, (lab, f) in enumerate(FUELS_SEL):
                                       hovertemplate='%{source.label} → %{target.label}: %{value}<extra></extra>')))
 fig = go.Figure(traces)
 fig.update_layout(title=dict(text='Generating capacity added in each period, by distance to the nearest urban area (contiguous US)', x=0.01, font=dict(size=17)),
-                  font=dict(family='Source Sans 3, Helvetica, Arial', size=13, color=INK), height=640, width=1100, margin=dict(l=30, r=30, t=90, b=60),
+                  font=dict(family="'Source Sans 3', Helvetica, Arial", size=13, color=INK), height=640, width=1100, margin=dict(l=30, r=30, t=90, b=60),
                   updatemenus=[dict(buttons=[dict(label=lab, method='update', args=[{'visible': [j == i for j in range(len(FUELS_SEL))]}])
                                              for i, (lab, _) in enumerate(FUELS_SEL)], x=0.01, xanchor='left', y=1.07, yanchor='top', showactive=True)],
-                  annotations=[dict(text='Source: EIA-860 (2025 final; 2013–2024; 860A/B 1990–2000); Census 2020 urban areas ≥50,000.<br>Units retired before 1990 '
+                  annotations=[dict(text='Source: EIA-860 files of 1990–2025 (860A, 860B, 860, 860M retired list); Census 2020 urban areas ≥50,000.<br>Units retired before 1990 '
                                          'that appear in no surviving file are missing, so 1950–1969 is incomplete.', x=0, y=-0.09, xref='paper',
-                                    yref='paper', showarrow=False, font=dict(size=11, color=GREY), xanchor='left')])
+                                    yref='paper', showarrow=False, align='left', font=dict(size=11, color=GREY), xanchor='left')])
 sankey = os.path.join(INTER, 'capacity_added_sankey.html'); fig.write_html(sankey, include_plotlyjs=True, full_html=True)
 
 # ======================= 2. county map: generation / own demand and household energy costs =======================
@@ -86,15 +86,20 @@ for k, l in enumerate(L):
 fig = go.Figure(tr)
 fig.update_geos(scope='usa', projection_type='albers usa', showlakes=False, bgcolor='#ffffff', showland=False, showframe=False, showcoastlines=False, showsubunits=False)
 fig.update_layout(title=dict(text='Counties that host US generation: net generation against own electricity demand, and household energy costs', x=0.01, font=dict(size=17)),
-                  font=dict(family='Source Sans 3, Helvetica, Arial', size=13, color=INK), height=640, width=1100, margin=dict(l=30, r=30, t=90, b=50),
+                  font=dict(family="'Source Sans 3', Helvetica, Arial", size=13, color=INK), height=640, width=1100, margin=dict(l=30, r=30, t=90, b=50),
                   updatemenus=[dict(buttons=[dict(label=l['name'], method='update', args=[{'visible': [j == i for j in range(len(L))]}]) for i, l in enumerate(L)],
                                     x=0.01, xanchor='left', y=1.07, yanchor='top')],
                   annotations=[dict(text='Sources: EIA-923 net generation (2020); county demand estimate (EIA SEDS, County Business Patterns); DOE LEAD 2022.',
-                                    x=0, y=-0.05, xref='paper', yref='paper', showarrow=False, font=dict(size=11, color=GREY), xanchor='left')])
+                                    x=0, y=-0.05, xref='paper', yref='paper', showarrow=False, align='left', font=dict(size=11, color=GREY), xanchor='left')])
 hosts = os.path.join(INTER, 'host_counties_map.html'); fig.write_html(hosts, include_plotlyjs=True, full_html=True)
 # the base geography plotly would otherwise fetch from cdn.plot.ly is embedded, so the page also works offline
 topo = open(os.path.join(ROOT, 'assets', 'topojson', 'usa_110m.json')).read()
 h = open(hosts).read(); open(hosts, 'w').write(h.replace('<head>', '<head><script>window.PlotlyGeoAssets = {topojson: {"usa_110m": ' + topo + '}};</script>', 1))
+# the typeface is embedded as well, so the pages look the same on a machine without Source Sans 3
+face = base64.b64encode(open(os.path.join(ROOT, 'assets', 'fonts', 'source-sans-3-latin-400-normal.ttf'), 'rb').read()).decode()
+face = "<style>@font-face{font-family:'Source Sans 3';src:url(data:font/ttf;base64," + face + ") format('truetype');}</style>"
+for f in (sankey, hosts):
+    h = open(f).read(); open(f, 'w').write(h.replace('<head>', '<head>' + face, 1))
 
 # ---- static previews of the two interactive pages ----
 try:
@@ -104,5 +109,15 @@ try:
         for f in (sankey, hosts):
             pg.goto('file://' + f); pg.wait_for_timeout(2500); pg.screenshot(path=f.replace('.html', '.png'), full_page=False)
         b.close()
-except Exception as e: print('previews not written (Playwright/Chromium unavailable):', e)
+except Exception as e:
+    # without Playwright, an installed Chrome or Chromium takes the same pictures from the command line
+    exe = next((c for c in ('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', shutil.which('google-chrome'), shutil.which('chromium'),
+                            shutil.which('chromium-browser')) if c and os.path.exists(c)), None)
+    if exe is None: print('previews not written (no Playwright, Chrome or Chromium):', e)
+    else:
+        with tempfile.TemporaryDirectory() as prof:
+            for f in (sankey, hosts):
+                subprocess.run([exe, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--user-data-dir=' + prof, '--window-size=1120,660',
+                                '--force-device-scale-factor=2', '--virtual-time-budget=6000', '--screenshot=' + f.replace('.html', '.png'), 'file://' + f],
+                               check=False, capture_output=True, timeout=180)
 print('written: figures/interactive/*.html and .png')

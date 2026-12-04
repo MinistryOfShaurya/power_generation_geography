@@ -15,7 +15,7 @@ that came online in the decade ending that year, measured against the population
   M6 d_big   : capacity-weighted distance to nearest county centroid with >=250k residents in that census year
                 (a decade-specific 'large population centre'; reflects urban growth rather than fixed 2020 UAs)
 Generation-weighted versions of M1/M2/M5 for 2005-2025 use EIA-906/920/923 plant net generation.
-95% CIs: percentile bootstrap over plants (500 draws).
+95% CIs: percentile bootstrap over plants (1,000 draws).
 """
 import os, sys, json
 import numpy as np, pandas as pd, geopandas as gpd
@@ -64,7 +64,7 @@ def summarize(sub, year, popyear, kind, fuel, weight='cap_mw'):
     rec = dict(year=year, kind=kind, fuel=fuel, n_units=len(sub), n_plants=sub.plant_id.nunique(), gw=sub.cap_mw.sum() / 1000)
     for name, col in [('pop10', f'pop10_{popyear}'), ('pop25', f'pop25_{popyear}'), ('pop50', f'pop50_{popyear}'),
                       ('pop100', f'pop100_{popyear}'), ('grav', f'grav_{popyear}'), ('d_ua', 'd_ua_km'), ('d_big', f'dbig_{popyear}')]:
-        e, lo, hi = wmean_ci(sub[col].values, w, grp, n_boot=300)
+        e, lo, hi = wmean_ci(sub[col].values, w, grp, n_boot=1000)
         rec[name], rec[name + '_lo'], rec[name + '_hi'] = e, lo, hi
     d = sub.d_ua_km.values
     for k in (0, 10, 25, 50, 100):
@@ -83,6 +83,7 @@ for y in YEARS:
     # vintage: added in the decade ending at y (1950 -> 1941-1950; 2025 -> 2021-2025), vs population at decade start
     lo = y - 10 if y != 2025 else 2020
     vin = G[G.status_class.isin(['operable', 'retired']) & (G.open_year > lo) & (G.open_year <= y)]
+    vin = at_year(vin, y)   # fuel class and nameplate as listed nearest to the decade the unit opened
     for fg, fl in FUEL_GROUPS.items():
         summarize(vin[vin.fuel.isin(fl)], y, min(max(lo, 1950), 2020), 'vintage', fg)
     # retirements during the decade
@@ -127,7 +128,7 @@ for y in sorted(gen.year.unique()):
         if len(s) == 0: continue
         rec = dict(year=y, fuel=fg, twh=s.net_gen_mwh.sum() / 1e6)
         for name, col in [('pop50', f'pop50_{py}'), ('grav', f'grav_{py}'), ('d_ua', 'd_ua_km')]:
-            e, lo, hi = wmean_ci(s[col].values, s.net_gen_mwh.values, s.plant_id.values, n_boot=300)
+            e, lo, hi = wmean_ci(s[col].values, s.net_gen_mwh.values, s.plant_id.values, n_boot=1000)
             rec[name], rec[name + '_lo'], rec[name + '_hi'] = e, lo, hi
         rec['share_ua_25km'] = np.average(s.d_ua_km <= 25, weights=s.net_gen_mwh)
         gw.append(rec)

@@ -2,35 +2,46 @@
 Build a generator-level table of every US generating unit we can document, 1890s-2025,
 including retired units, with coordinates, fuel class, capacity, opening and retirement year.
 
-Sources (all public, EIA):
-  * EIA-860 2025 final (Operable, Proposed, Retired and Canceled sheets) + plant file (coords)
-  * EIA-860 2013/2016/2019/2022/2024 (Retired sheets and plant coordinates for plants that
-    have since dropped out of the current file)
-  * EIA-860A 1990-2000 (utility generators, incl. 1990 'RE' records that carry retirements
-    back to the 1950s-1980s) and EIA-860B 1998-2000 (non-utility generators)
-Units that existed in the 1990s files but are absent from every modern file are treated as
-retired; retirement year = reported retirement year if present, else (last year observed + 1).
-Coordinates: plant lat/lon from the most recent EIA-860 plant file that has the plant; if none,
-the 2020 population-weighted centroid of the plant's county (flag coord_source='county').
+Method: a unit panel. Every EIA generator file on disk is read as one observation of the fleet:
+  * EIA-860A 1990-1997 (utility generators, incl. the 'RE' records that carry retirements back to the 1950s-1980s)
+  * EIA-860B 1998 (non-utility generators; the 1999 and 2000 files list proposed units only)
+  * EIA-860 2001, 2005, 2008, 2010, 2013, 2016, 2019, 2022, 2024 and 2025 (existing / operable units)
+  * every retirement record: 'RE' rows of the 2001-2008 files, the 2010 retired sheet, the Retired and Canceled
+    sheets of 2013-2025, and the EIA-860M inventory of retired generators (retirements since 2002).
+A unit is followed by plant code + generator ID. Two further links join records of the same physical unit:
+  (1) same plant, new generator ID: a unit that leaves the files is joined to a unit of the same plant that first
+      appears afterwards with the same opening year (+/-1) and nameplate (+/-15%), one to one;
+  (2) new plant code: a plant that leaves the files is joined to a plant code that first appears afterwards in the
+      same state (and county, where both are known) if at least half of the capacity of each matches unit by unit
+      on opening year (+/-1), nameplate (+/-15%) and fuel family.
+Retirement year: the reported year (EIA-860M first, then the latest EIA-860 retired sheet, then older 'RE' rows);
+a unit with no retirement record that is absent from later files is retired in (last year listed + 1), flagged.
+Fuel class and nameplate are kept for every year a unit is listed (unit_panel.parquet), so that a coal unit later
+converted to gas counts as coal in the years it burned coal (see common.operating).
+Coordinates: plant lat/lon from the most recent EIA-860 plant file that has the plant, then the EIA-860M inventory;
+if none, the 2020 population-weighted centroid of the plant's county (flag coord_source='county').
 
-Output: data_processed/generators.parquet and generators.csv
+Output: data_processed/generators.parquet and generators.csv (one row per unit), unit_panel.parquet (unit x file),
+        fleet_reconstruction_audit.csv (how each unit was assembled), results/validation_fleet_reconstruction.csv
 """
 import re, glob, os, sys
 import numpy as np, pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from paths import ROOT, RAW, PROC as OUT  # project folder: set once in paths.py
+from paths import ROOT, RAW, PROC as OUT, OUT as RES  # project folder: set once in paths.py
+os.makedirs(OUT, exist_ok=True); os.makedirs(RES, exist_ok=True)
 
 COAL = {'BIT','SUB','LIG','RC','ANT','WC','SC','COL','SGC','CLG'}
 GAS = {'NG','BFG','OG','PG','SG','LFG_X','GAS','PRG','COG','LPG','NGS','BG'}
 OIL = {'DFO','RFO','JF','KER','PC','WO','FO1','FO2','FO3','FO4','FO5','FO6','PET','OO','CRU','RG','TOP','WOC','PCD','OIL'}
 NUC = {'NUC','UR','TH','PU'}
-WATER = {'WAT','WH'}
 def fuel_class(es, pm, tech=''):
     es = str(es or '').strip().upper(); pm = str(pm or '').strip().upper(); tech = str(tech or '')
     if pm in ('BA','ES','FW','CE') or 'Batter' in tech or 'Flywheel' in tech or es in ('MWH',): return 'storage'
-    if pm == 'PS' or 'Pumped Storage' in tech: return 'storage'
-    if es in WATER or pm in ('HY','HC','HL'): return 'hydro'
+    if pm in ('PS', 'HR') or 'Pumped Storage' in tech: return 'storage'   # HR: reversible hydraulic turbine (pumped storage) in the 1990-1994 files
+    if es == 'WAT' or pm in ('HY','HC','HL'): return 'hydro'
+    if es == 'WH':   # waste heat: the steam part of a combined cycle is gas; any other waste-heat unit is 'other'
+        return 'gas' if pm in ('CA','CW','CS','CC') else 'other'
     if es == 'WND' or pm in ('WT','WS'): return 'wind'
     if es in ('SUN','SOL') or pm in ('PV','ST_SOLAR','CP'): return 'solar'
     if es in NUC: return 'nuclear'
@@ -38,6 +49,7 @@ def fuel_class(es, pm, tech=''):
     if es in GAS: return 'gas_peaker' if pm in ('GT','IC','CE','JE','IG') else 'gas'
     if es in OIL: return 'oil'
     return 'other'
+FAMILY = {'coal': 'thermal', 'gas': 'thermal', 'gas_peaker': 'thermal', 'oil': 'thermal', 'other': 'thermal'}   # fuels a boiler or turbine can switch between
 
 def norm_gen(g):
     g = str(g).strip().upper()
@@ -52,77 +64,30 @@ def keep_apart(o):
     Freeport Power) are separate units: keep their original IDs so plant + generator ID stays unique."""
     clash = o.duplicated(['plant_id', 'gen_id'], keep=False) & ~o.duplicated(['plant_id', 'gen_id_raw'], keep=False)
     if clash.any():
-        print('generator IDs kept as written to avoid a clash:', o.loc[clash, ['plant_id', 'gen_id_raw']].values.tolist())
+        print('generator IDs kept as written to avoid a clash:', o.loc[clash, ['plant_id', 'gen_id_raw']].values.tolist()[:6])
         o.loc[clash, 'gen_id'] = o.loc[clash, 'gen_id_raw']
     return o
 
-def read_860(path, sheet):
-    return pd.read_excel(path, sheet_name=sheet, skiprows=1)
+def num(s): return pd.to_numeric(s, errors='coerce')
+def code(s): return pd.Series(s).astype(str).str.strip().str.upper().replace({'NAN': '', 'NONE': ''}).values
+LIVE = {'OP', 'SB', 'OS', 'OA', 'OR', 'SC', 'CS', 'TS', 'BU'}   # existing capacity: operating, standby, out of service, testing
 
-# ---------- 1. modern EIA-860 ----------
-f25 = os.path.join(RAW, 'eia860_2025', '3_1_Generator_Y2025.xlsx')
-op = read_860(f25, 'Operable'); op['status_class'] = 'operable'
-rt = read_860(f25, 'Retired and Canceled'); rt['status_class'] = np.where(rt['Status'].astype(str).str.upper().str.startswith('RE', na=False), 'retired', 'canceled')
-pr = read_860(f25, 'Proposed'); pr['status_class'] = 'proposed'
-op = op[pd.to_numeric(op['Plant Code'], errors='coerce').notna()]
-rt = rt[pd.to_numeric(rt['Plant Code'], errors='coerce').notna()]
-pr = pr[pd.to_numeric(pr['Plant Code'], errors='coerce').notna()]
+OBS = []
+def add(year, src, kind, d, plant, gen, pm, es, cap, status, oy, ry=None, tech=None, summer=None, name=None, state=None,
+        county=None, planned=None, cap_div=1.0, rank=0):
+    """One file (or sheet) -> rows of the unit panel. kind: 'live' (listed as existing) or 'ret' (a retirement record)."""
+    g = lambda c: d[c].values if (c is not None and c in d) else np.full(len(d), None, dtype=object)
+    o = pd.DataFrame({'year': year, 'src': src, 'kind': kind, 'rank': rank,
+                      'plant_id': num(d[plant]).values, 'gen_id': [norm_gen(x) for x in d[gen]], 'gen_id_raw': [raw_gen(x) for x in d[gen]],
+                      'pm': code(g(pm)), 'es': code(g(es)), 'tech': g(tech), 'cap_mw': num(g(cap)).astype(float) / cap_div,
+                      'summer_mw': num(g(summer)).astype(float), 'status': code(g(status)), 'open_year': num(g(oy)).astype(float),
+                      'ret_year': num(g(ry)).astype(float), 'planned_ret': num(g(planned)).astype(float),
+                      'name': g(name), 'state': g(state), 'county': g(county)})
+    o = o[o.plant_id.notna()]; o['plant_id'] = o.plant_id.astype(int)
+    o = keep_apart(o.reset_index(drop=True)).drop_duplicates(['plant_id', 'gen_id'])
+    OBS.append(o); return o
 
-def modern(df, vintage):
-    o = pd.DataFrame({
-        'plant_id': pd.to_numeric(df['Plant Code']).astype(int),
-        'gen_id': df['Generator ID'].map(norm_gen), 'gen_id_raw': df['Generator ID'].map(raw_gen),
-        'plant_name': df.get('Plant Name'), 'state': df.get('State'), 'county': df.get('County'),
-        'technology': df.get('Technology'), 'prime_mover': df.get('Prime Mover'),
-        'energy_source': df.get('Energy Source 1'),
-        'cap_mw': pd.to_numeric(df.get('Nameplate Capacity (MW)'), errors='coerce'),
-        'summer_mw': pd.to_numeric(df.get('Summer Capacity (MW)'), errors='coerce'),
-        'status_class': df['status_class'], 'status': df.get('Status'),
-    })
-    if 'Operating Year' in df: o['open_year'] = pd.to_numeric(df['Operating Year'], errors='coerce')
-    elif 'Current Year' in df: o['open_year'] = pd.to_numeric(df['Current Year'], errors='coerce')
-    o['retire_year'] = pd.to_numeric(df['Retirement Year'], errors='coerce') if 'Retirement Year' in df else np.nan
-    o['planned_retire_year'] = pd.to_numeric(df['Planned Retirement Year'], errors='coerce') if 'Planned Retirement Year' in df else np.nan
-    o['source'] = f'EIA-860 {vintage}'
-    return o
-
-g = keep_apart(pd.concat([modern(op, 2025), modern(rt, 2025), modern(pr, 2025)], ignore_index=True))
-keys = set(zip(g.plant_id, g.gen_id))
-
-# older retired sheets
-for y in [2024, 2022, 2019, 2016, 2013]:
-    fs = glob.glob(os.path.join(RAW, 'eia860_hist', f'e{y}', '3_1_Generator*'))
-    if not fs: continue
-    r = read_860(fs[0], 'Retired and Canceled')
-    r = r[pd.to_numeric(r['Plant Code'], errors='coerce').notna()]
-    r['status_class'] = np.where(r['Status'].astype(str).str.upper().str.startswith('RE', na=False), 'retired', 'canceled')
-    m = keep_apart(modern(r, y))
-    m = m[[k not in keys for k in zip(m.plant_id, m.gen_id)]]
-    keys |= set(zip(m.plant_id, m.gen_id)); g = pd.concat([g, m], ignore_index=True)
-    print(f'added {len(m)} units from EIA-860 {y} retired sheet')
-
-# ---------- 2. 1990s backfill ----------
-recs = []
-def add(year, plant, gen, pm, cap_mw, es, inyr, status, ret_yr, src):
-    recs.append(dict(obs_year=year, plant_id=plant, gen_id=gen, prime_mover=pm, cap_mw=cap_mw,
-                     energy_source=es, open_year=inyr, status=status, retire_year_rep=ret_yr, source=src))
-
-def utility_type3(path, year, cols):
-    d = pd.read_excel(path)
-    c = cols
-    d = d[pd.to_numeric(d[c['plant']], errors='coerce').notna()]
-    for _, r in d.iterrows():
-        st = str(r[c['status']]).strip().upper() if pd.notna(r[c['status']]) else ''
-        pst = str(r[c['pstatus']]).strip().upper() if c.get('pstatus') and pd.notna(r[c['pstatus']]) else ''
-        cap = pd.to_numeric(r[c['cap']], errors='coerce')
-        if st in ('OP','SB','OS','SC','TS','OA','OR'):
-            add(year, int(r[c['plant']]), norm_gen(r[c['gen']]), r[c['pm']], (cap or 0)/1000.0, r[c['es']],
-                pd.to_numeric(r[c['inyr']], errors='coerce'), 'existing', np.nan, f'EIA-860A {year}')
-        elif pst in ('RE',):
-            ry = pd.to_numeric(r[c['ret']], errors='coerce')
-            add(year, int(r[c['plant']]), norm_gen(r[c['gen']]), r[c['pm']], (cap or 0)/1000.0, r[c['es']],
-                pd.to_numeric(r[c['inyr']], errors='coerce'), 'retired', ry if ry and ry > 1800 else np.nan, f'EIA-860A {year}')
-
+# ---------- 1. EIA-860A 1990-1997 (utility) ----------
 c90 = dict(plant='Plant Code', gen='Generator Code', pm='Prime Mover', cap='Nameplate Capacity', es='Energy Source 1',
            inyr='In-Service Year', status='Status Code', pstatus='Status Code.1', ret='Retire/Cancel Year')
 cN = dict(plant='PLNTCODE', gen='GENCODE', pm='PRIMEMOVER', cap='NAMEPLATE', es='OPENSRC1', inyr='INSERVYR',
@@ -131,134 +96,313 @@ files = {1990: ('a1990/GENTYPE3Y90.xls', c90), 1991: ('a1991/GENTYPE3Y91.xls', c
          1992: ('a1992/TYPE392.xls', cN), 1993: ('a1993/TYPE393.xls', cN), 1994: ('a1994/TYPE394.xls', cN),
          1995: ('a1995/TYPE3Y95.xls', cN), 1996: ('a1996/TYPE3Y96.xls', cN), 1997: ('a1997/GENERTOR.xls', cN)}
 for y, (f, c) in files.items():
-    p = os.path.join(RAW, 'eia860a', f)
-    cc = dict(c)
-    hdr = pd.read_excel(p, nrows=0).columns
-    if cc['es'] not in hdr: cc['es'] = 'ENERGYSCE1' if 'ENERGYSCE1' in hdr else cc['es']
-    if cc['plant'] not in hdr:  # 1991 may use 1990-style or other headers
-        print('header mismatch', y, list(hdr)[:12]); continue
-    utility_type3(p, y, cc)
-    print('read', y, len(recs))
+    d = pd.read_excel(os.path.join(RAW, 'eia860a', f)); c = dict(c)
+    if c['es'] not in d: c['es'] = 'ENERGYSCE1'
+    d = d[num(d[c['plant']]).notna()]
+    st = pd.Series(code(d[c['status']]), index=d.index); pst = pd.Series(code(d[c['pstatus']]), index=d.index)
+    live = st.isin(LIVE); ret = ~live & (pst == 'RE')
+    add(y, f'EIA-860A {y}', 'live', d[live], c['plant'], c['gen'], c['pm'], c['es'], c['cap'], c['status'], c['inyr'], cap_div=1000.0)
+    r = d[ret].copy(); r[c['ret']] = num(r[c['ret']]).where(lambda s: s > 1800)
+    add(y, f'EIA-860A {y}', 'ret', r, c['plant'], c['gen'], c['pm'], c['es'], c['cap'], c['pstatus'], c['inyr'], ry=c['ret'], cap_div=1000.0)
+    print('read', y, int(live.sum()), 'existing,', int(ret.sum()), 'retired')
 
-for y in (1998, 1999, 2000):
-    d = pd.read_excel(os.path.join(RAW, 'eia860a', f'a{y}', f'ExistingGenerators{y}.xls'))
-    for _, r in d.iterrows():
-        add(y, int(r.PLANT_CODE), norm_gen(r.GENERATOR_ID), r.PRIMEMOVER, pd.to_numeric(r.EXISTING_NAMEPLATE, errors='coerce'),
-            r.EXISTING_ENERGY_SOURCE_1, pd.to_numeric(r.OPERATING_YEAR, errors='coerce'), 'existing',
-            pd.to_numeric(r.RETIREMENT_YEAR, errors='coerce'), f'EIA-860A {y}')
-    # non-utility (860B); capacity in kW
-    fb = glob.glob(os.path.join(RAW, 'eia860b', f'b{y}', '[Gg]enerator.xls'))[0]
-    b = pd.read_excel(fb)
-    for _, r in b.iterrows():
-        stt = str(r.GENSTATUS).strip().upper()
-        if stt not in ('OP', 'SB', 'OS', 'OA', 'OR', 'SC', 'TS'): continue
-        sd = pd.to_datetime(r.GENSTDATE, errors='coerce')
-        add(y, int(r.FACLCD), norm_gen(r.GENCD), r.PRIMOVER, pd.to_numeric(r.NMPLATERTG, errors='coerce')/1000.0,
-            r.UNITTYPE1, sd.year if pd.notna(sd) else np.nan, 'existing', np.nan, f'EIA-860B {y}')
-    print('read', y, len(recs))
+# ---------- 2. EIA-860B 1998 (non-utility; capacity in kW; fuel from the generator energy-source file) ----------
+B98 = os.path.join(RAW, 'eia860b', 'b1998')
+b = pd.read_excel(glob.glob(os.path.join(B98, '[Gg]enerator.xls'))[0])
+fac = pd.read_excel(os.path.join(B98, 'nuppfac.xls')).drop_duplicates('FACLCD').set_index('FACLCD')
+ge = pd.read_excel(os.path.join(B98, 'genenergy.xls')); ge = ge[ge.PRIFUEL.astype(str).str.upper() == 'Y']
+ge['fac_fuel'] = ge.FACLCD.map(fac.PRIFUEL); ge['is_fac'] = (ge.ENGYSRC == ge.fac_fuel)
+ge = ge.sort_values('is_fac', ascending=False, kind='stable').drop_duplicates(['FACLCD', 'GENCD'])   # the facility's main fuel if listed, else the first
+B_ES = {'GAS': 'NG', 'COL': 'BIT', 'WT': 'WAT', 'WN': 'WND', 'SU': 'SUN', 'DI': 'DFO', 'KE': 'KER', 'GE': 'GEO', 'PL': 'LPG'}
+b['es'] = pd.Series(list(zip(b.FACLCD, b.GENCD))).map(dict(zip(zip(ge.FACLCD, ge.GENCD), ge.ENGYSRC))).values
+b['es'] = b.es.fillna(b.FACLCD.map(fac.PRIFUEL)).replace(B_ES)
+b['oy'] = pd.to_datetime(b.GENSTDATE, errors='coerce', format='%d-%b-%y').dt.year
+b.loc[b.oy > 1998, 'oy'] -= 100   # two-digit years: '49' is 1949
+b['state'] = b.FACLCD.map(fac.FACLSTATE); b['name'] = b.FACLCD.map(fac.FACLNAME)
+add(1998, 'EIA-860B 1998', 'live', b[pd.Series(code(b.GENSTATUS), index=b.index).isin(LIVE)], 'FACLCD', 'GENCD', 'PRIMOVER', 'es',
+    'NMPLATERTG', 'GENSTATUS', 'oy', name='name', state='state', cap_div=1000.0)
+print('read 1998 non-utility', len(OBS[-1]))
 
-h = pd.DataFrame(recs)
-h['open_year'] = h['open_year'].where(h['open_year'] > 1800)
-# 860B energy source column holds unit type codes; fuel for non-utility units comes from the plant's
-# other records when possible. Collapse to unit level.
-hist_units = []
-for (p, gid), grp in h.groupby(['plant_id', 'gen_id']):
-    if (p, gid) in keys: continue
-    ex = grp[grp.status == 'existing']; re_ = grp[grp.status == 'retired']
-    last = grp.sort_values('obs_year').iloc[-1]
-    if len(ex):
-        lastseen = ex.obs_year.max()
-        ry = re_.retire_year_rep.dropna().min() if len(re_) else np.nan
-        if pd.isna(ry): ry = lastseen + 1
-        cap = ex.sort_values('obs_year').cap_mw.dropna().iloc[-1] if ex.cap_mw.notna().any() else np.nan
-        row = ex.sort_values('obs_year').iloc[-1]
-    else:
-        ry = re_.retire_year_rep.dropna().min() if re_.retire_year_rep.notna().any() else np.nan
-        cap = re_.cap_mw.max(); row = last
-    oy = grp.open_year.dropna().min() if grp.open_year.notna().any() else np.nan
-    hist_units.append(dict(plant_id=p, gen_id=gid, prime_mover=row.prime_mover, energy_source=row.energy_source,
-                           cap_mw=cap, open_year=oy, retire_year=ry, status_class='retired',
-                           status='RE (inferred)' if len(ex) else 'RE (860A 1990s report)', source=row.source + ' backfill'))
-hu = pd.DataFrame(hist_units)
-hu = hu[hu.cap_mw > 0]
-hu['open_year'] = hu['open_year'].where(hu['open_year'] <= 2001)
-print('candidate historical units:', len(hu), 'GW', hu.cap_mw.sum() / 1000)
-# --- de-duplicate against modern files. 1997-2000 utility divestitures moved many units to new
-# plant codes, so a unit 'disappearing' from the 1990s files may simply continue under a new code.
-# A candidate is dropped if a modern unit (2025 or 2013-2024 vintages) in the same state has the
-# same opening year (+/-1) and nameplate within 15%. Units carrying an explicit 'RE' report in the
-# 1990s files are kept regardless (they were physically retired).
-hu['state'] = hu.plant_id.map(lambda p: None)  # filled after plant table below
-_plant_state = {}
-for f, pc, sc in [('a1990/PLANTY90.xls', 'Plant Code', 'Plant State'), ('a1997/PLANTY97.xls', 'PLNTCODE', 'PLANTSTATE'),
-                  ('a2000/Plant2000.xls', 'PLANT_CODE', 'STATE')]:
-    d = pd.read_excel(os.path.join(RAW, 'eia860a', f))
-    d = d[pd.to_numeric(d[pc], errors='coerce').notna()]
-    _plant_state.update(dict(zip(d[pc].astype(int), d[sc])))
-for y in (1998, 1999, 2000):
-    fs = glob.glob(os.path.join(RAW, 'eia860b', f'b{y}', 'nuppfac.xls'))
-    if fs:
-        d = pd.read_excel(fs[0]); up = {c.upper(): c for c in d.columns}
-        pc = next((up[k] for k in ('FACLCD',) if k in up), None); sc = next((up[k] for k in ('FACLSTATE', 'STATE', 'ST') if k in up), None)
-        if pc and sc:
-            d = d[pd.to_numeric(d[pc], errors='coerce').notna()]
-            _plant_state.update(dict(zip(d[pc].astype(int), d[sc])))
-hu['state'] = hu.plant_id.map(_plant_state)
-mod = g[g.status_class.isin(['operable', 'retired'])][['state', 'open_year', 'cap_mw', 'energy_source', 'prime_mover']].dropna(subset=['state', 'open_year', 'cap_mw'])
-mod_by = {k: v for k, v in mod.groupby('state')}
-def is_dup(r):
-    if r.status == 'RE (860A 1990s report)': return False
-    m = mod_by.get(r.state)
-    if m is None or pd.isna(r.open_year): return False
-    hit = m[(abs(m.open_year - r.open_year) <= 1) & (abs(m.cap_mw - r.cap_mw) <= 0.15 * max(r.cap_mw, 1))]
-    return len(hit) > 0
-hu['dup_of_modern'] = [is_dup(r) for r in hu.itertuples()]
-# 860B rows: capacity matched but fuel unknown -> borrow fuel from matched modern unit is not attempted;
-# instead 860B candidates without a match and without an opening year are dropped (unverifiable).
-hu['drop_unverifiable'] = hu.source.str.contains('860B', na=False) & hu.open_year.isna()
-print('dropped as continuing under new plant code:', hu.dup_of_modern.sum(), 'GW', hu.loc[hu.dup_of_modern, 'cap_mw'].sum() / 1000)
-print('dropped as unverifiable 860B:', (hu.drop_unverifiable & ~hu.dup_of_modern).sum())
-hu.to_csv(os.path.join(OUT, 'backfill_candidates_audit.csv'), index=False)
-hu = hu[~hu.dup_of_modern & ~hu.drop_unverifiable].drop(columns=['dup_of_modern', 'drop_unverifiable'])
-print('backfilled historical units kept:', len(hu), 'GW', hu.cap_mw.sum() / 1000)
-g = pd.concat([g, hu], ignore_index=True)
+# ---------- 3. EIA-860 2001-2010 (one file for utilities and non-utilities) ----------
+H = os.path.join(RAW, 'eia860_hist')
+def old_860(y, d, p, cols, ret_sheet=None):
+    d = d.merge(p, on=cols['plant'], how='left', suffixes=('', '_p')) if p is not None else d
+    st = pd.Series(code(d[cols['status']]), index=d.index)
+    kw = dict(name=cols.get('name'), state=cols.get('state'), county=cols.get('county'))
+    add(y, f'EIA-860 {y}', 'live', d[st.isin(LIVE)], cols['plant'], cols['gen'], cols['pm'], cols['es'], cols['cap'], cols['status'], cols['oy'], **kw)
+    r = d[st == 'RE'] if ret_sheet is None else ret_sheet[pd.Series(code(ret_sheet[cols['status']]), index=ret_sheet.index) == 'RE']
+    if len(r): add(y, f'EIA-860 {y}', 'ret', r, cols['plant'], cols['gen'], cols['pm'], cols['es'], cols['cap'], cols['status'], cols['oy'], ry=cols['ry'], rank=1, **kw)
+    print('read', y, int(st.isin(LIVE).sum()), 'existing,', len(r), 'retired')
 
-# ---------- 3. coordinates ----------
+import pyogrio
+d = pd.DataFrame(pyogrio.read_dataframe(os.path.join(H, 'e2001', 'GENY01.dbf'))).drop(columns='geometry', errors='ignore')
+p = pd.DataFrame(pyogrio.read_dataframe(os.path.join(H, 'e2001', 'PLANTY01.DBF'))).drop(columns='geometry', errors='ignore')[['PLNTCODE', 'PLNTNAME', 'CNTYNAME', 'PLNTSTATE']].drop_duplicates('PLNTCODE')
+old_860(2001, d, p, dict(plant='PLNTCODE', gen='GENCODE', pm='PRIMEMOVER', es='ENSOURCE1', cap='NAMEPLATE', status='STATUS', oy='INSVYEAR',
+                         ry='RETIREYEAR', name='PLNTNAME', state='PLNTSTATE', county='CNTYNAME'))
+d = pd.read_excel(os.path.join(H, 'e2005', 'GenY05.xls')); p = pd.read_excel(os.path.join(H, 'e2005', 'PlantY05.xls'))[['PLNTCODE', 'CNTYNAME']].drop_duplicates('PLNTCODE')
+old_860(2005, d, p, dict(plant='PLNTCODE', gen='GENCODE', pm='PRIMEMOVER', es='ENERGY_SOURCE_1', cap='NAMEPLATE', status='STATUS', oy='INSVYEAR',
+                         ry='RETIREYEAR', name='PLNTNAME', state='STATE', county='CNTYNAME'))
+d = pd.read_excel(os.path.join(H, 'e2008', 'GenY08.xls')); p = pd.read_excel(os.path.join(H, 'e2008', 'PlantY08.xls'))[['PLNTCODE', 'COUNTY']].drop_duplicates('PLNTCODE')
+old_860(2008, d, p, dict(plant='PLNTCODE', gen='GENCODE', pm='PRIMEMOVER', es='ENERGY_SOURCE_1', cap='NAMEPLATE', status='STATUS', oy='OPERATING_YEAR',
+                         ry='RETIREMENT_YEAR', name='PLNTNAME', state='STATE', county='COUNTY'))
+x = pd.ExcelFile(os.path.join(H, 'e2010', 'GeneratorsY2010.xls'))
+old_860(2010, x.parse('Exist'), None, dict(plant='PLANT_CODE', gen='GENERATOR_ID', pm='PRIME_MOVER', es='ENERGY_SOURCE_1', cap='NAMEPLATE', status='STATUS',
+                                           oy='OPERATING_YEAR', ry='RETIREMENT_YEAR', name='PLANT_NAME', state='STATE', county='COUNTY'), ret_sheet=x.parse('Ret_IP'))
+
+# ---------- 4. EIA-860 2013-2025 ----------
+def read_860(path, sheet):
+    d = pd.read_excel(path, sheet_name=sheet, skiprows=1)
+    return d[num(d['Plant Code']).notna()]
+M = dict(plant='Plant Code', gen='Generator ID', pm='Prime Mover', es='Energy Source 1', cap='Nameplate Capacity (MW)', status='Status',
+         oy='Operating Year', tech='Technology', summer='Summer Capacity (MW)', name='Plant Name', state='State', county='County')
+def modern(y, f):
+    op = read_860(f, 'Operable')
+    add(y, f'EIA-860 {y}', 'live', op, M['plant'], M['gen'], M['pm'], M['es'], M['cap'], M['status'], M['oy'], tech=M['tech'], summer=M['summer'],
+        name=M['name'], state=M['state'], county=M['county'], planned='Planned Retirement Year')
+    rt = read_860(f, 'Retired and Canceled'); re_ = rt[rt['Status'].astype(str).str.upper().str.startswith('RE', na=False)]
+    add(y, f'EIA-860 {y}', 'ret', re_, M['plant'], M['gen'], M['pm'], M['es'], M['cap'], M['status'], M['oy'], ry='Retirement Year', tech=M['tech'],
+        summer=M['summer'], name=M['name'], state=M['state'], county=M['county'], rank=2)
+    print('read', y, len(op), 'operable,', len(re_), 'retired')
+    return rt
+for y in [2013, 2016, 2019, 2022, 2024]:
+    modern(y, glob.glob(os.path.join(H, f'e{y}', '3_1_Generator*'))[0])
+f25 = os.path.join(RAW, 'eia860_2025', '3_1_Generator_Y2025.xlsx')
+rt25 = modern(2025, f25); pr25 = read_860(f25, 'Proposed')
+
+# EIA-860M inventory of retired generators (every retirement reported since 2002, with coordinates)
+f860m = sorted(glob.glob(os.path.join(RAW, 'eia860m', '*generator*.xlsx')))[-1]
+m_ret = pd.read_excel(f860m, sheet_name='Retired', skiprows=2); m_ret = m_ret[num(m_ret['Plant ID']).notna()]
+add(2026, 'EIA-860M retired inventory', 'ret', m_ret, 'Plant ID', 'Generator ID', 'Prime Mover Code', 'Energy Source Code', 'Nameplate Capacity (MW)', None,
+    'Operating Year', ry='Retirement Year', tech='Technology', summer='Net Summer Capacity (MW)', name='Plant Name', state='Plant State', county='County', rank=3)
+print('read EIA-860M retired inventory', len(OBS[-1]))
+
+O = pd.concat(OBS, ignore_index=True)
+O['open_year'] = O.open_year.where((O.open_year > 1800) & (O.open_year <= O.year.clip(upper=2025)))
+O['cap_mw'] = O.cap_mw.where(O.cap_mw > 0)
+O['fuel'] = [fuel_class(e, p, t) for e, p, t in zip(O.es, O.pm, O.tech.fillna(''))]
+O['fam'] = O.fuel.map(FAMILY).fillna(O.fuel)
+L = O[O.kind == 'live']; Rr = O[O.kind == 'ret']
+print('unit-year records:', len(L), '| retirement records:', len(Rr))
+print('existing capacity by file, GW:', L.groupby('year').cap_mw.sum().div(1000).round(0).to_dict())
+
+# ---------- 5. one row per plant code + generator ID ----------
+key = ['plant_id', 'gen_id']
+last = lambda s: s.dropna().iloc[-1] if s.notna().any() else np.nan
+Ls = L.sort_values('year')
+K = Ls.groupby(key).agg(first_live=('year', 'min'), last_live=('year', 'max'), n_live=('year', 'size'), cap=('cap_mw', last), oy=('open_year', last),
+                        oy_min=('open_year', 'min'), fam=('fam', 'last'), state=('state', last), county=('county', last), name=('name', last))
+Rs = Rr.sort_values(['rank', 'year'])
+KR = Rs.groupby(key).agg(ret_year=('ret_year', last), ret_src=('src', 'last'), ret_rank=('rank', 'max'), ret_first=('year', 'min'), r_cap=('cap_mw', last),
+                         r_oy=('open_year', last), r_fam=('fam', 'last'), r_state=('state', last), r_county=('county', last), r_name=('name', last))
+K = K.join(KR, how='outer')
+K['has_live'] = K.first_live.notna(); K['has_ret'] = K.ret_src.notna()
+for c in ['cap', 'oy', 'fam', 'state', 'county', 'name']: K[c] = K[c].where(K[c].notna(), K['r_' + c])
+K = K.reset_index()
+# the state and county of a plant, from any record of it
+pst = O.dropna(subset=['state']).sort_values('year').groupby('plant_id').state.last()
+for f, pc, sc in [('a1990/PLANTY90.xls', 'Plant Code', 'Plant State'), ('a1997/PLANTY97.xls', 'PLNTCODE', 'PLANTSTATE')]:
+    d = pd.read_excel(os.path.join(RAW, 'eia860a', f)); d = d[num(d[pc]).notna()]
+    s = pd.Series(d[sc].values, index=d[pc].astype(int)); pst = pst.combine_first(s[~s.index.duplicated()])
+K['state'] = K.state.where(K.state.notna(), K.plant_id.map(pst))
+def ckey(s): return re.sub(r'[^A-Z]', '', str(s).upper().replace('SAINT', 'ST').replace('COUNTY', '').replace('PARISH', '').replace('CITY', ''))
+K['ck'] = K.county.map(lambda s: ckey(s) if pd.notna(s) else '')
+K['digits'] = K.gen_id.map(lambda s: re.sub(r'\D', '', s).lstrip('0'))
+
+# --- union-find over (plant, generator) keys
+parent = {}
+def find(a):
+    while parent.get(a, a) != a: a = parent[a]
+    return a
+def union(a, b): parent[find(a)] = find(b)
+
+# (1) same plant, another generator ID. Two IDs of one plant are the same unit if they are never listed in the same file,
+# have the same opening year (+/-1), nameplate (+/-15%) and fuel family, and their retirement records do not contradict.
+# IDs that carry the same unit number (GEN3 and 3, MT2 and 2) are compared first and with wider limits (+/-3 years and
+# +/-25%, or the same nameplate within 2%), because the 1998 and 2001 files often restate the year or the rating.
+yrs = L.groupby(key).year.agg(frozenset).to_dict()
+K['ret_y'] = K.ret_year.where(K.has_ret & ~(K.last_live > K.ret_year))      # a final retirement (not listed again afterwards)
+c1 = key + ['cap', 'oy', 'fam', 'digits', 'first_live', 'last_live', 'ret_y']
+P = K[c1].merge(K[c1], on='plant_id', suffixes=('', '_b'))
+P = P[(P.gen_id < P.gen_id_b) & (P.fam == P.fam_b)]
+P['dcap'] = (P.cap - P.cap_b).abs() / np.maximum(P.cap, P.cap_b).clip(lower=1); P['dyr'] = (P.oy - P.oy_b).abs()
+P['same_digits'] = (P.digits == P.digits_b) & (P.digits != '')
+P = P[((P.dyr <= 1) & (P.dcap <= 0.15)) | (P.same_digits & (((P.dyr <= 3) | P.dyr.isna()) & (P.dcap <= 0.25) | (P.dcap <= 0.02)))]
+P = P[~((P.last_live_b > P.ret_y) | (P.last_live > P.ret_y_b) | ((P.ret_y - P.ret_y_b).abs() > 1))]     # listed after the other was retired
+P = P[~(P.first_live.isna() & P.first_live_b.isna() & (P.ret_y.isna() | P.ret_y_b.isna()))]
+gap = np.minimum((P.first_live - P.last_live_b).abs(), (P.first_live_b - P.last_live).abs()).fillna(5)
+P = P.assign(score=P.dcap + 0.1 * P.dyr.fillna(1) + 0.002 * gap).sort_values(['same_digits', 'score'], ascending=[False, True])
+chain_years = {}
+links1 = []
+for r in P.itertuples():
+    a = (r.plant_id, r.gen_id); b_ = (r.plant_id, r.gen_id_b); ra, rb = find(a), find(b_)
+    if ra == rb: continue
+    ya = chain_years.get(ra, yrs.get(a, frozenset())); yb = chain_years.get(rb, yrs.get(b_, frozenset()))
+    if ya & yb: continue                      # both listed in one file: two units
+    union(a, b_); chain_years[find(a)] = ya | yb; links1.append((a, b_, r.last_live, min(r.cap, r.cap_b)))
+print(f'(1) same plant, another generator ID: {len(links1)} joins, {sum(l[3] for l in links1) / 1000:.1f} GW')
+
+# (2) new plant code. A unit that leaves the files with no retirement record may continue under a plant code that first
+# appears afterwards (utility plants sold in 1998-2001 were often given new codes). Plants are paired within a state
+# (and county, where both are known) when at least half of the departing capacity of the old code and half of the
+# pre-existing capacity of the new code match unit by unit; matched units are joined one to one.
+K['root'] = [find(k) for k in zip(K.plant_id, K.gen_id)]
+ch = K.groupby('root').agg(c_last=('last_live', 'max'), c_first=('first_live', 'min'), c_ret=('has_ret', 'any'))
+K = K.join(ch, on='root')
+pl_first = O.groupby('plant_id').year.min(); K['pl_first'] = K.plant_id.map(pl_first)
+A2 = K[K.has_live & (K.last_live == K.c_last) & (K.c_last < 2025) & ~K.c_ret]               # last ID of a chain that leaves with no record
+B2 = K[K.has_live & (K.first_live == K.c_first) & (K.first_live == K.pl_first)]            # units present when a plant code first appears
+B2o = B2[B2.oy.notna()]
+def plant_code_links(A2):
+    """Pair departing units (A2) with units present when a plant code first appears (B2); returns the joined units."""
+    P = A2[key + ['state', 'ck', 'last_live', 'cap', 'oy', 'fam', 'name']].merge(
+        B2[key + ['state', 'ck', 'first_live', 'cap', 'oy', 'fam', 'name']], on='state', suffixes=('', '_b'))
+    P = P[(P.plant_id != P.plant_id_b) & (P.first_live > P.last_live) & (P.oy_b <= P.last_live) & (P.fam == P.fam_b)
+          & ((P.ck == P.ck_b) | (P.ck == '') | (P.ck_b == ''))]
+    P['dcap'] = (P.cap - P.cap_b).abs() / np.maximum(P.cap, P.cap_b).clip(lower=1); P['dyr'] = (P.oy - P.oy_b).abs()
+    P = P[(P.dyr <= 1) & (P.dcap <= 0.15)].assign(score=lambda d: d.dcap + 0.1 * d.dyr).sort_values('score')
+    capA = A2.groupby(['plant_id', 'last_live']).cap.sum()
+    pairs = []
+    for (pa, pb), grp in P.groupby(['plant_id', 'plant_id_b']):
+        ua, ub, m = set(), set(), []
+        for r in grp.itertuples():   # one to one within the pair of plants
+            if r.gen_id in ua or r.gen_id_b in ub: continue
+            ua.add(r.gen_id); ub.add(r.gen_id_b); m.append(((pa, r.gen_id), (pb, r.gen_id_b), r.cap, r.last_live))
+        v = pd.Series([x[3] for x in m]).mode().iloc[0]; m = [x for x in m if x[3] == v]; mc = sum(x[2] for x in m)
+        cb = B2o[(B2o.plant_id == pb) & (B2o.oy <= v)].cap.sum()
+        pairs.append((pa, pb, mc, mc / capA[(pa, v)], mc / max(cb, mc), m, grp.name.iloc[0], grp.name_b.iloc[0], v, grp.first_live.iloc[0]))
+    pairs = sorted([x for x in pairs if x[3] >= 0.5 and x[4] >= 0.5], key=lambda x: -x[2])
+    usedPA, usedPB, out = set(), set(), []
+    for pa, pb, mc, sa, sb, m, na, nb, v, w in pairs:
+        if (pa, v) in usedPA or pb in usedPB: continue
+        usedPA.add((pa, v)); usedPB.add(pb)
+        out += [(a, b_, v, c, na, nb, w) for a, b_, c, _ in m]
+    return out, len(usedPA)
+links2, n_pl = plant_code_links(A2)
+for a, b_, *_ in links2: union(a, b_)
+print(f'(2) new plant code: {n_pl} plants, {len(links2)} units joined, {sum(l[3] for l in links2) / 1000:.1f} GW')
+
+# ---------- placebo test of the joining rules ----------
+# The 'RE' records of the 1990 file are units retired before 1990. None of them can be a unit that first appears after 1997,
+# so every join a rule makes for them is a false match. Each rule is run on them as if they had left the files in 1997.
+z = O[(O.kind == 'ret') & (O.src == 'EIA-860A 1990')][key].drop_duplicates()
+Z = K.merge(z, on=key); Z = Z[~Z.has_live & Z.cap.notna() & Z.oy.notna() & Z.state.notna()].assign(last_live=1997.0)
+def share(hit): return dict(placebo_units=len(Z), placebo_gw=round(Z.cap.sum() / 1000, 1), joined_units=int(hit.sum()),
+                            share_of_units=round(hit.mean(), 4), share_of_capacity=round(Z.cap[hit].sum() / Z.cap.sum(), 4))
+mod = K[(K.last_live >= 2013) | (K.ret_rank == 2)][['state', 'oy', 'cap']].dropna()      # units of the 2013-2025 files
+cand = pd.concat([Z[key + ['state', 'oy', 'cap']].assign(oy_m=Z.oy + k) for k in (-1, 0, 1)]).merge(
+    mod.rename(columns={'oy': 'oy_m', 'cap': 'cap_m'}), on=['state', 'oy_m'])
+cand = cand[(cand.cap - cand.cap_m).abs() <= 0.15 * cand.cap.clip(lower=1)]
+hit_old = Z[key].apply(tuple, axis=1).isin(set(zip(cand.plant_id, cand.gen_id)))
+pz, _ = plant_code_links(Z)
+hit2 = Z[key].apply(tuple, axis=1).isin({a for a, *_ in pz})
+c2 = key + ['cap', 'oy', 'fam', 'digits']
+Pz = Z[c2].merge(K[K.first_live > 1997][c2], on='plant_id', suffixes=('', '_b'))
+Pz['dcap'] = (Pz.cap - Pz.cap_b).abs() / np.maximum(Pz.cap, Pz.cap_b).clip(lower=1); Pz['dyr'] = (Pz.oy - Pz.oy_b).abs()
+sd = (Pz.digits == Pz.digits_b) & (Pz.digits != '')
+Pz = Pz[(Pz.fam == Pz.fam_b) & (Pz.oy_b <= 1997) & (((Pz.dyr <= 1) & (Pz.dcap <= 0.15)) | (sd & ((Pz.dyr <= 3) & (Pz.dcap <= 0.25) | (Pz.dcap <= 0.02))))]
+hit1 = Z[key].apply(tuple, axis=1).isin(set(zip(Pz.plant_id, Pz.gen_id)))
+plc = pd.DataFrame([dict(rule='First version: any unit of the 2013-2025 files in the same state, opening year +/-1, nameplate +/-15%', **share(hit_old)),
+                    dict(rule='This version, rule 1: another generator ID of the same plant first listed after 1997', **share(hit1)),
+                    dict(rule='This version, rule 2: a plant code that first appears after 1997 (half of the capacity on each side)', **share(hit2))])
+plc.to_csv(os.path.join(RES, 'validation_link_placebo.csv'), index=False)
+print(plc.to_string(index=False))
+K = K.drop(columns=['root', 'c_last', 'c_first', 'c_ret'])
+
+# ---------- 6. assemble units ----------
+K['root'] = [find(k) for k in zip(K.plant_id, K.gen_id)]
+K['unit_id'] = K.groupby('root', sort=False).ngroup()
+uid = dict(zip(zip(K.plant_id, K.gen_id), K.unit_id))
+O['unit_id'] = [uid[k] for k in zip(O.plant_id, O.gen_id)]
+L = O[O.kind == 'live'].sort_values('year'); Rr = O[O.kind == 'ret'].sort_values(['rank', 'year'])
+allrec = pd.concat([Rr.assign(o=0), L.assign(o=1)]).sort_values(['unit_id', 'o', 'year'], kind='stable')   # latest operating record last; retirement records first
+U = allrec.groupby('unit_id').agg(plant_id=('plant_id', 'last'), gen_id=('gen_id', 'last'), gen_id_raw=('gen_id_raw', 'last'), plant_name=('name', last),
+                                  state=('state', last), county=('county', last), technology=('tech', last), prime_mover=('pm', 'last'),
+                                  energy_source=('es', 'last'), cap_mw=('cap_mw', last), summer_mw=('summer_mw', last), fuel=('fuel', 'last'),
+                                  open_year=('open_year', last), open_year_min=('open_year', 'min'), status=('status', 'last'),
+                                  planned_retire_year=('planned_ret', 'last'), n_ids=('gen_id', 'nunique'), n_plant_codes=('plant_id', 'nunique'))
+Ul = L.groupby('unit_id').agg(first_obs=('year', 'min'), last_obs=('year', 'max'), n_files=('year', 'nunique'), fuel_first=('fuel', 'first'), last_src=('src', 'last'))
+Ur = Rr.groupby('unit_id').agg(ret_rep=('ret_year', last), ret_src=('src', 'last'), ret_rank=('rank', 'max'), ret_file=('year', 'max'))
+U = U.join(Ul).join(Ur).reset_index()
+# a unit already operating when first listed cannot have opened later than that file
+late = U.first_obs.notna() & (U.open_year > U.first_obs)
+U.loc[late, 'open_year'] = U.loc[late, 'open_year_min'].where(U.loc[late, 'open_year_min'] <= U.loc[late, 'first_obs'], U.loc[late, 'first_obs'])
+print('opening year later than first listing, set to the earliest report:', int(late.sum()))
+U['status_class'] = np.where(U.last_obs == 2025, 'operable', 'retired')
+U['planned_retire_year'] = U.planned_retire_year.where(U.status_class == 'operable')
+ret = U.status_class == 'retired'
+rep = ret & U.ret_rep.notna()
+U['retire_year'] = np.where(rep, U.ret_rep, np.nan)
+U['retire_basis'] = np.where(~ret, '', np.where(rep, 'reported', np.where(U.ret_src.notna(), 'retirement record without a year', 'last listed + 1')))
+# reported retirement not after the last year the unit is listed as existing: keep the listing
+clash = rep & U.last_obs.notna() & (U.retire_year <= U.last_obs)
+U.loc[clash, 'retire_year'] = U.loc[clash, 'last_obs'] + 1; U.loc[clash, 'retire_basis'] = 'last listed + 1 (reported year earlier than last listing)'
+inf = ret & U.ret_src.isna()
+U.loc[inf, 'retire_year'] = U.loc[inf, 'last_obs'] + 1
+# retirement record with no year (1990 'RE' rows with year 0): retired by the year of the report at the latest (upper bound)
+noyr = ret & U.ret_src.notna() & U.ret_rep.isna()
+U.loc[noyr, 'retire_year'] = np.where(U.loc[noyr, 'last_obs'].notna(), U.loc[noyr, 'last_obs'] + 1, U.loc[noyr, 'ret_file'].clip(upper=2025))
+U['retire_year_imputed'] = ret & (U.retire_basis != 'reported')
+U['status'] = np.where(~ret, U.status, np.where(U.ret_src.notna(), 'RE', 'RE (inferred)'))
+U['source'] = np.where(~ret, 'EIA-860 2025', np.where(U.ret_src.notna(), U.ret_src, U.last_src))
+# units outside the modern record (EIA-860 2013-2025 and EIA-860M): recovered from the older files only
+U['backfilled'] = ret & ~(U.ret_rank >= 2) & ~(U.last_obs >= 2013)
+print('retired units by basis of the retirement year (units, GW):')
+print(U[ret].groupby('retire_basis').cap_mw.agg(['count', 'sum']).assign(sum=lambda d: (d['sum'] / 1000).round(1)).to_string())
+print('units with no opening year in any file (never counted as operating):', int(U.open_year.isna().sum()), 'GW', round(U.loc[U.open_year.isna(), 'cap_mw'].sum() / 1000, 1))
+
+# proposed and cancelled units of the 2025 file (not part of the fleet; kept for the pipeline tables)
+def extra(df, cls):
+    o = pd.DataFrame({'plant_id': num(df['Plant Code']).astype(int), 'gen_id': df['Generator ID'].map(norm_gen), 'gen_id_raw': df['Generator ID'].map(raw_gen),
+                      'plant_name': df.get('Plant Name'), 'state': df.get('State'), 'county': df.get('County'), 'technology': df.get('Technology'),
+                      'prime_mover': df.get('Prime Mover'), 'energy_source': df.get('Energy Source 1'), 'cap_mw': num(df.get('Nameplate Capacity (MW)')),
+                      'summer_mw': num(df.get('Summer Capacity (MW)')), 'status_class': cls, 'status': df.get('Status'), 'source': 'EIA-860 2025'})
+    o['open_year'] = num(df['Operating Year']) if 'Operating Year' in df else (num(df['Current Year']) if 'Current Year' in df else np.nan)
+    o['fuel'] = [fuel_class(e, p, t) for e, p, t in zip(o.energy_source, o.prime_mover, o.technology.fillna(''))]
+    return keep_apart(o)
+cn = rt25[~rt25['Status'].astype(str).str.upper().str.startswith('RE', na=False)]
+g = pd.concat([U, extra(pr25, 'proposed'), extra(cn, 'canceled')], ignore_index=True)
+
+# ---------- 7. coordinates ----------
 coords = []
 pf = {2025: os.path.join(RAW, 'eia860_2025', '2___Plant_Y2025.xlsx')}
 for y in [2024, 2022, 2019, 2016, 2013]:
-    fs = glob.glob(os.path.join(RAW, 'eia860_hist', f'e{y}', '2___Plant*'))
+    fs = glob.glob(os.path.join(H, f'e{y}', '2___Plant*'))
     if fs: pf[y] = fs[0]
 for y, f in pf.items():
     d = pd.read_excel(f, skiprows=1)
-    d = d[pd.to_numeric(d['Plant Code'], errors='coerce').notna()]
-    coords.append(pd.DataFrame({'plant_id': d['Plant Code'].astype(int), 'lat': pd.to_numeric(d['Latitude'], errors='coerce'),
-                                'lon': pd.to_numeric(d['Longitude'], errors='coerce'), 'p_state': d['State'],
-                                'p_county': d['County'], 'p_name': d['Plant Name'], 'cvint': y}))
+    d = d[num(d['Plant Code']).notna()]
+    coords.append(pd.DataFrame({'plant_id': d['Plant Code'].astype(int), 'lat': num(d['Latitude']), 'lon': num(d['Longitude']), 'p_state': d['State'],
+                                'p_county': d['County'], 'p_name': d['Plant Name'], 'cvint': y, 'csrc': 'EIA plant file'}))
+for sh in ['Retired', 'Operating']:   # EIA-860M carries coordinates for plants that left the annual files
+    d = m_ret if sh == 'Retired' else pd.read_excel(f860m, sheet_name=sh, skiprows=2)
+    d = d[num(d['Plant ID']).notna()]
+    coords.append(pd.DataFrame({'plant_id': d['Plant ID'].astype(int), 'lat': num(d['Latitude']), 'lon': num(d['Longitude']), 'p_state': d['Plant State'],
+                                'p_county': d['County'], 'p_name': d['Plant Name'], 'cvint': 2000, 'csrc': 'EIA-860M inventory'}))
 C = pd.concat(coords).dropna(subset=['lat', 'lon']).sort_values('cvint', ascending=False).drop_duplicates('plant_id')
-# historical plant county/state for plants never in a modern plant file
-hp = []
-for y, f, cols in [(1990, 'a1990/PLANTY90.xls', ('Plant Code', 'County Name', 'Plant State', 'Plant Name')),
-                   (1997, 'a1997/PLANTY97.xls', ('PLNTCODE', 'COUNTYNAME', 'PLANTSTATE', 'PLNTNAME')),
+# county and state of plants that are in no file with coordinates
+hp = [O.dropna(subset=['county']).sort_values('year').drop_duplicates('plant_id', keep='last')[['plant_id', 'county', 'state', 'name']]
+      .rename(columns={'county': 'h_county', 'state': 'h_state', 'name': 'h_name'})]
+for y, f, cols in [(1997, 'a1997/PLANTY97.xls', ('PLNTCODE', 'COUNTYNAME', 'PLANTSTATE', 'PLNTNAME')),
+                   (1990, 'a1990/PLANTY90.xls', ('Plant Code', 'County Name', 'Plant State', 'Plant Name')),
                    (2000, 'a2000/Plant2000.xls', ('PLANT_CODE', 'COUNTY_NAME', 'STATE', 'PLANT_CODE.1'))]:
     d = pd.read_excel(os.path.join(RAW, 'eia860a', f))
-    d = d[pd.to_numeric(d[cols[0]], errors='coerce').notna()]
+    d = d[num(d[cols[0]]).notna()]
     hp.append(pd.DataFrame({'plant_id': d[cols[0]].astype(int), 'h_county': d[cols[1]], 'h_state': d[cols[2]], 'h_name': d[cols[3]]}))
 for y in (1998, 1999, 2000):
     fs = glob.glob(os.path.join(RAW, 'eia860b', f'b{y}', 'nuppfac.xls'))
     if fs:
         d = pd.read_excel(fs[0]); cl = {c.upper(): c for c in d.columns}
         pc = next((cl[k] for k in ('FACLCD', 'FACILITYCODE', 'PLANTCODE') if k in cl), None)
-        cn = next((cl[k] for k in ('CNTYNAME', 'COUNTY', 'COUNTYNAME', 'FACLCNTY') if k in cl), None)
+        cn_ = next((cl[k] for k in ('CNTYNAME', 'COUNTY', 'COUNTYNAME', 'FACLCNTY') if k in cl), None)
         stc = next((cl[k] for k in ('FACLSTATE', 'STATE', 'ST') if k in cl), None)
         nm = next((cl[k] for k in ('FACLNAME', 'FACILITYNAME', 'NAME') if k in cl), None)
-        if pc and cn and stc:
-            hp.append(pd.DataFrame({'plant_id': pd.to_numeric(d[pc], errors='coerce'), 'h_county': d[cn], 'h_state': d[stc],
+        if pc and stc:
+            hp.append(pd.DataFrame({'plant_id': num(d[pc]), 'h_county': d[cn_] if cn_ else None, 'h_state': d[stc],
                                     'h_name': d[nm] if nm else None}).dropna(subset=['plant_id']).astype({'plant_id': int}))
-HP = pd.concat(hp).drop_duplicates('plant_id', keep='last')
+HP = pd.concat(hp).drop_duplicates('plant_id', keep='first')
 
-g = g.merge(C, on='plant_id', how='left').merge(HP, on='plant_id', how='left')
-g['coord_source'] = np.where(g.lat.notna(), 'EIA plant file', None)
+g = g.merge(C.drop(columns='cvint'), on='plant_id', how='left').merge(HP, on='plant_id', how='left')
+g['coord_source'] = g.csrc
 g['state'] = g['state'].fillna(g.p_state).fillna(g.h_state)
 g['county'] = g['county'].fillna(g.p_county).fillna(g.h_county)
 g['plant_name'] = g['plant_name'].fillna(g.p_name).fillna(g.h_name)
@@ -266,32 +410,53 @@ g['plant_name'] = g['plant_name'].fillna(g.p_name).fillna(g.h_name)
 cen = pd.read_csv(os.path.join(RAW, 'census', 'CenPop2020_Mean_CO.txt'), encoding='utf-8-sig', dtype={'STATEFP': str, 'COUNTYFP': str})
 ab = {'Alabama':'AL','Alaska':'AK','Arizona':'AZ','Arkansas':'AR','California':'CA','Colorado':'CO','Connecticut':'CT','Delaware':'DE','District of Columbia':'DC','Florida':'FL','Georgia':'GA','Hawaii':'HI','Idaho':'ID','Illinois':'IL','Indiana':'IN','Iowa':'IA','Kansas':'KS','Kentucky':'KY','Louisiana':'LA','Maine':'ME','Maryland':'MD','Massachusetts':'MA','Michigan':'MI','Minnesota':'MN','Mississippi':'MS','Missouri':'MO','Montana':'MT','Nebraska':'NE','Nevada':'NV','New Hampshire':'NH','New Jersey':'NJ','New Mexico':'NM','New York':'NY','North Carolina':'NC','North Dakota':'ND','Ohio':'OH','Oklahoma':'OK','Oregon':'OR','Pennsylvania':'PA','Rhode Island':'RI','South Carolina':'SC','South Dakota':'SD','Tennessee':'TN','Texas':'TX','Utah':'UT','Vermont':'VT','Virginia':'VA','Washington':'WA','West Virginia':'WV','Wisconsin':'WI','Wyoming':'WY','Puerto Rico':'PR'}
 cen['st'] = cen.STNAME.map(ab)
-def ckey(s): return re.sub(r'[^A-Z]', '', str(s).upper().replace('SAINT', 'ST').replace('COUNTY', '').replace('PARISH', '').replace('CITY', ''))
 cen['k'] = cen.st + '|' + cen.COUNAME.map(ckey)
 cmap = cen.drop_duplicates('k').set_index('k')[['LATITUDE', 'LONGITUDE']]
 miss = g.lat.isna()
 k = g.loc[miss, 'state'].astype(str) + '|' + g.loc[miss, 'county'].map(ckey)
 g.loc[miss, 'lat'] = k.map(cmap.LATITUDE).values; g.loc[miss, 'lon'] = k.map(cmap.LONGITUDE).values
 g.loc[miss & g.lat.notna(), 'coord_source'] = 'county pop-weighted centroid (2020)'
-print('coordinate sources:\n', g.groupby('coord_source', dropna=False).cap_mw.agg(['count', 'sum']))
+fl = g.status_class.isin(['operable', 'retired'])
+print('coordinate sources (fleet units):\n', g[fl].groupby('coord_source', dropna=False).cap_mw.agg(['count', 'sum']))
 
-g['fuel'] = [fuel_class(e, p, t) for e, p, t in zip(g.energy_source, g.prime_mover, g.technology.fillna(''))]
-# 860B unit-type codes are not fuel codes: refine with prime mover only (steam -> other unknown)
-g['open_year'] = pd.to_numeric(g.open_year, errors='coerce')
-g['retire_year'] = pd.to_numeric(g.retire_year, errors='coerce')
-g['backfilled'] = g.source.astype(str).str.contains('backfill', na=False)
-# Retired units with no retirement year (1990 'RE' records with year 0): retired by the year of the report at the
-# latest. Use that year (upper bound) and flag it, so they never count as operating after it.
-g['retire_year_imputed'] = (g.status_class == 'retired') & g.retire_year.isna()
-first_obs = g.source.astype(str).str.extract(r'(\d{4})')[0].astype(float)
-g.loc[g.retire_year_imputed, 'retire_year'] = first_obs[g.retire_year_imputed].clip(upper=2025)
-print('retired units with imputed (upper-bound) retirement year:', int(g.retire_year_imputed.sum()), 'GW', g.loc[g.retire_year_imputed, 'cap_mw'].sum() / 1000)
-g = g.drop(columns=[c for c in ['p_state', 'p_county', 'p_name', 'h_county', 'h_state', 'h_name', 'cvint'] if c in g])
+g['open_year'] = num(g.open_year); g['retire_year'] = num(g.retire_year)
+for c in ['backfilled', 'retire_year_imputed']: g[c] = g[c].fillna(False).astype(bool)
+g = g.drop(columns=[c for c in ['p_state', 'p_county', 'p_name', 'h_county', 'h_state', 'h_name', 'csrc', 'open_year_min', 'ret_rep', 'ret_src',
+                                'ret_rank', 'ret_file', 'last_src'] if c in g])
 g = g[~g.state.isin(['PR'])]
-g['gen_id_raw'] = g['gen_id_raw'].fillna(g['gen_id'])   # 1990s backfill units: IDs as normalised
-for c in ['gen_id', 'gen_id_raw', 'plant_name', 'state', 'county', 'technology', 'prime_mover', 'energy_source', 'status', 'source', 'coord_source']:
+g['unit_id'] = g.unit_id.fillna(-1).astype(int)   # -1: proposed or cancelled, not a fleet unit
+for c in ['gen_id', 'gen_id_raw', 'plant_name', 'state', 'county', 'technology', 'prime_mover', 'energy_source', 'status', 'source', 'coord_source',
+          'fuel_first', 'retire_basis']:
     g[c] = g[c].astype(str)
 g.to_parquet(os.path.join(OUT, 'generators.parquet'), index=False)
 g.to_csv(os.path.join(OUT, 'generators.csv'), index=False)
+
+# unit x file panel: fuel class and nameplate as listed each year (retired-list-only units: the retirement record)
+keep = set(g.unit_id[g.unit_id >= 0])
+Pn = L[['unit_id', 'year', 'fuel', 'cap_mw', 'es', 'pm', 'plant_id', 'gen_id']].rename(columns={'year': 'obs_year'})
+only = Rr[~Rr.unit_id.isin(set(L.unit_id))].drop_duplicates('unit_id', keep='last')[['unit_id', 'year', 'fuel', 'cap_mw', 'es', 'pm', 'plant_id', 'gen_id']].rename(columns={'year': 'obs_year'})
+Pn = pd.concat([Pn, only], ignore_index=True); Pn = Pn[Pn.unit_id.isin(keep)]
+Pn.to_parquet(os.path.join(OUT, 'unit_panel.parquet'), index=False)
+
+# audit: how each unit was assembled
+la = pd.DataFrame([(uid[a], 'another generator ID', f'{a[0]}:{a[1]} = {b_[0]}:{b_[1]}', v) for a, b_, v, c in links1] +
+                  [(uid[a], 'new plant code', f'{a[0]}:{a[1]} ({na}) -> {b_[0]}:{b_[1]} ({nb})', v) for a, b_, v, c, na, nb, w in links2],
+                  columns=['unit_id', 'link', 'joined', 'last_listed_under_old_id'])
+aud = g[fl][['unit_id', 'plant_id', 'gen_id', 'plant_name', 'state', 'fuel', 'fuel_first', 'cap_mw', 'open_year', 'retire_year', 'status_class', 'retire_basis',
+             'first_obs', 'last_obs', 'n_files', 'n_ids', 'n_plant_codes', 'source', 'backfilled']].merge(
+    la.groupby('unit_id').agg(link=('link', lambda s: '; '.join(sorted(set(s)))), joined=('joined', '; '.join)).reset_index(), on='unit_id', how='left')
+aud.to_csv(os.path.join(OUT, 'fleet_reconstruction_audit.csv'), index=False)
+F = g[fl]; rr = F.status_class == 'retired'
+rows = [('Units in the fleet table', len(F), F.cap_mw.sum()), ('  operating at the end of 2025', int((~rr).sum()), F[~rr].cap_mw.sum()),
+        ('  retired', int(rr.sum()), F[rr].cap_mw.sum())]
+for b_, s in F[rr].groupby('retire_basis'): rows.append((f'    retirement year: {b_}', len(s), s.cap_mw.sum()))
+rows += [('Records joined across a change of generator ID (same plant)', len(links1), sum(l[3] for l in links1)),
+         ('Units joined across a change of plant code', len(links2), sum(l[3] for l in links2)),
+         ('Units whose fuel class changed between files', int((F.fuel != F.fuel_first).sum()), F[F.fuel != F.fuel_first].cap_mw.sum()),
+         ('Units recovered from files before 2013 only (backfilled)', int(F.backfilled.sum()), F[F.backfilled].cap_mw.sum()),
+         ('Units with no opening year in any file', int(F.open_year.isna().sum()), F[F.open_year.isna()].cap_mw.sum())]
+pd.DataFrame(rows, columns=['item', 'units', 'capacity_gw']).assign(capacity_gw=lambda d: (d.capacity_gw / 1000).round(1)).to_csv(
+    os.path.join(RES, 'validation_fleet_reconstruction.csv'), index=False)
+print(pd.DataFrame(rows, columns=['item', 'units', 'mw']).assign(gw=lambda d: (d.mw / 1000).round(1)).drop(columns='mw').to_string(index=False))
 print(g.groupby(['status_class', 'fuel']).cap_mw.sum().div(1000).round(1).unstack(0))
 print('rows', len(g), 'missing coords', g.lat.isna().sum(), 'cap GW missing coords', g.loc[g.lat.isna(), 'cap_mw'].sum() / 1000)

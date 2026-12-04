@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """02a_socio_saipe.py
 
-SAIPE county median household income and poverty (all ages) for income years
-1989, 1993, 1995, 1999, 2009, 2019, 2023, plus conversion to 2023 dollars.
+SAIPE county median household income and poverty (all ages) for every income year
+Census has published (1989, 1993, 1995 and each year from 1997 to 2023), plus conversion
+to 2023 dollars. The annual series lets the pre-opening test use the year before a plant opened.
 
 Deflator: U.S. Census Bureau "Annual Index Value and Annual Percent Change in
 Price Series Used to Adjust Historical Income Estimates: 1947 to 2024"
@@ -30,7 +31,8 @@ RAW = ROOT / "data_raw" / "socio"
 OUT = ROOT / "data_processed"
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"}
 SA = "https://www2.census.gov/programs-surveys/saipe"
-YEARS = [1989, 1993, 1995, 1999, 2009, 2019, 2023]
+YEARS = [1989, 1993, 1995] + list(range(1997, 2024))
+LAYOUT_YEARS = [1989, 1993, 1995, 1999, 2009, 2019, 2023]   # layout notes kept for reference; the columns used are the same in every year
 BASE = 2023
 
 
@@ -84,10 +86,11 @@ def main():
     files = {}
     for y in YEARS:
         yy = str(y)[2:]
-        ext = "dat" if y < 2003 else "txt"
+        ext = "dat" if y < 2004 else "txt"
         files[y] = dl(f"{SA}/datasets/{y}/{y}-state-and-county/est{yy}all.{ext}", sa / f"est{yy}all.{ext}")
-        dl(f"{SA}/technical-documentation/file-layouts/state-county/{y}-estimate-layout.txt",
-           sa / f"{y}-estimate-layout.txt")
+        if y in LAYOUT_YEARS:
+            dl(f"{SA}/technical-documentation/file-layouts/state-county/{y}-estimate-layout.txt",
+               sa / f"{y}-estimate-layout.txt")
     cpi_p = dl("https://www2.census.gov/programs-surveys/demo/tables/p60/286/annual-index-value_annual-percent-change.xls",
                RAW / "cpi" / "p60-286_annual-index-value_annual-percent-change.xls")
     rs_p = dl("https://www2.census.gov/programs-surveys/demo/tables/p60/276/R_CPI_U_RS.xlsx",

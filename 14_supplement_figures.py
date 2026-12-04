@@ -19,7 +19,7 @@ for _f in __import__('glob').glob(os.path.join(FONTS, 'source-sans-3-latin-*.ttf
 
 plt.rcParams.update({'font.family': ['Source Sans 3', 'DejaVu Sans'], 'font.size': 9.5, 'axes.spines.top': False, 'axes.spines.right': False,
                      'axes.titleweight': 'bold', 'axes.titlesize': 9.5, 'axes.labelsize': 8.5, 'legend.frameon': False,
-                     'figure.dpi': 100, 'savefig.dpi': 300, 'axes.grid': True, 'grid.color': '#e6e6e6', 'grid.linewidth': 0.6})
+                     'figure.dpi': 100, 'savefig.dpi': 300, 'axes.grid': True, 'grid.color': '#e6e6e6', 'grid.linewidth': 0.6, 'axes.axisbelow': True})
 MAROON = '#861F41'; INK = '#222222'; GREY = '#8a8a8a'
 SUPP = os.path.join(FIG, 'supp'); os.makedirs(SUPP, exist_ok=True)
 SRC = 'Sources: EIA-860 (2025, 2013–24, 860A/B); Census 2020 urban areas. EPSG:5070.'
@@ -77,14 +77,15 @@ fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0))
 ax = axes[0]
 for grp, col, lab in [('all', INK, 'Capacity, all fuels'), ('all_ex_hydro', MAROON, 'Capacity excl. hydro')]:
     s = R[R.group == grp]; ax.plot(s.year, s.cap_d_ua, color=col, marker='o', ms=3, lw=1.5, label=lab)
-s = R[R.group == 'all']; ax.plot(s.year, s.pop_d_ua, color='#2b7bba', marker='s', ms=3, lw=1.5, ls='--', label='Population (same year)')
+s = R[R.group == 'all']; ax.plot(s.year, s.pop_d_ua, color='#2b7bba', marker='s', ms=3, lw=1.5, ls='--', label='Population (same census year; 2020 for 2025)')
 ax.axvline(1970, color=GREY, lw=0.7, ls=':'); ax.set_ylabel('Mean distance to nearest 2020\nurban area ≥50k (km)'); ax.set_ylim(0, None)
-ax.legend(loc='upper left', fontsize=6.8); ax.set_title('a  Capacity vs population', loc='left')
+ax.legend(loc='lower left', fontsize=6.5, labelspacing=0.35); ax.set_title('a  Capacity vs population', loc='left')
 ax = axes[1]
 for grp, col, lab in [('all', INK, 'All fuels'), ('all_ex_hydro', MAROON, 'Excl. hydro')]:
     s = R[(R.group == grp) & (R.year >= 1970)]; ax.plot(s.year, s.relative_sprawl_since_1970, color=col, marker='o', ms=3, lw=1.5, label=lab)
 ax.axhline(0, color=GREY, lw=0.7); ax.set_ylabel('Relative generation sprawl since 1970 (km)\n= Δ capacity distance − Δ population distance')
 ax.legend(loc='upper left', fontsize=6.8); ax.set_title('b  Relative generation sprawl', loc='left')
+ax.text(0.98, 0.075, '2025 uses the 2020 population', transform=ax.transAxes, ha='right', va='bottom', fontsize=6.3, color='#555')
 fig.tight_layout(); save(fig, 'fig21_relative_sprawl')
 
 # ---- fig22 CDF capacity vs population, 1970 vs 2025 ----
@@ -128,7 +129,7 @@ ax.set_ylabel('Change in share of US population\nwithin 50 km of average MW (pp)
 fig.tight_layout(); save(fig, 'fig23_plants_vs_people')
 
 # ---- fig24 pre-opening income ----
-I = pd.read_csv(os.path.join(OUT, 'c3_preopening_income.csv'))
+I = pd.read_csv(os.path.join(OUT, 'c3_preopening_income.csv')); Ev = pd.read_csv(os.path.join(OUT, 'c3_preopening_income_county_events.csv'))
 fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0))
 per = ['1990–2000', '2001–2010', '2011–2020', '2021–2025']
 LAB24 = {'wind': 'Wind', 'solar': 'Solar', 'gas': 'Gas (all, incl. peakers)'}   # 13_extensions groups peakers with gas
@@ -137,14 +138,18 @@ for k, (fu, col) in enumerate([('wind', FUEL_COLOR['wind']), ('solar', FUEL_COLO
     xx = np.arange(4) + (k - 1) * 0.22
     axes[0].errorbar(xx, s.mean_income_ratio, yerr=[s.mean_income_ratio - s.lo, s.hi - s.mean_income_ratio], fmt='o', color=col, ms=4, capsize=2, lw=1, label=LAB24[fu])
     axes[1].errorbar(xx, s.mean_poverty_diff_pp, yerr=[s.mean_poverty_diff_pp - s.pov_lo, s.pov_hi - s.mean_poverty_diff_pp], fmt='o', color=col, ms=4, capsize=2, lw=1, label=LAB24[fu])
+    e = Ev[(Ev.fuel == fu) & (Ev.n_counties >= 15)].set_index('period').reindex(per)      # the first plant of the technology in each county
+    axes[0].plot(xx + 0.07, e.mean_income_ratio, ls='', marker='D', ms=3.5, mfc='white', mec=col, mew=0.9)
+    axes[1].plot(xx + 0.07, e.mean_poverty_diff_pp, ls='', marker='D', ms=3.5, mfc='white', mec=col, mew=0.9)
+axes[0].plot([], [], ls='', marker='D', ms=3.5, mfc='white', mec='#555', mew=0.9, label='First plant of the technology in the county')
 for ax in axes: ax.set_xticks(range(4)); ax.set_xticklabels(per, fontsize=7); ax.set_xlabel('Commissioning period')
 axes[0].axhline(1, color=GREY, lw=0.7); axes[0].set_ylabel('Host-county median income ÷ mean of\nsame-status counties 50–150 km away')
 axes[0].set_title('a  Income ratio before opening', loc='left')
 axes[1].axhline(0, color=GREY, lw=0.7); axes[1].set_ylabel('Host minus ring poverty rate (pp)'); axes[1].set_title('b  Poverty gap before opening', loc='left')
-fig.text(0.01, -0.04, 'SAIPE in the year before the plant’s first unit opened (1989+; sites with a unit before 1990 excluded); ring = counties 50–150 km from the plant with the same metro/non-metro RUCC class.\n'
-         '95% bootstrap CIs; periods with <15 plants omitted.', fontsize=6, color='#555', wrap=True)
+fig.text(0.01, -0.04, 'SAIPE income of the latest year before the plant’s first unit opened (the year before from 1998; sites with a unit before 1990 excluded); ring = counties 50–150 km from the plant\n'
+         'with the same metro/non-metro RUCC class. Bars: 95% intervals, counties resampled. Periods with fewer than 15 plants or counties omitted.', fontsize=6, color='#555', wrap=True)
 h_, l_ = axes[0].get_legend_handles_labels(); fig.tight_layout(rect=(0, 0.08, 1, 1))
-fig.legend(h_, l_, loc='lower center', ncol=3, fontsize=8, bbox_to_anchor=(0.5, 0.0)); save(fig, 'fig24_preopening_income')
+fig.legend(h_, l_, loc='lower center', ncol=4, fontsize=7, bbox_to_anchor=(0.5, 0.0)); save(fig, 'fig24_preopening_income')
 
 # ---- fig25 within-UA data centres ----
 U = pd.read_csv(os.path.join(OUT, 'c2_within_ua.csv')).sort_values('diff')
@@ -153,7 +158,7 @@ yy = np.arange(len(U))
 ax.hlines(yy, U.dc_median, U.res_median, color='#bbbbbb', lw=1)
 ax.scatter(U.res_median, yy, color='#2b7bba', s=14, label='Residents (tract population-weighted median)', zorder=3)
 ax.scatter(U.dc_median, yy, color=MAROON, s=14, label='Data centres (median)', zorder=3)
-ax.set_yticks(yy); ax.set_yticklabels([f'{n.split(",")[0][:28]} ({k})' for n, k in zip(U.name, U.n_dc)], fontsize=5.6)
+ax.set_yticks(yy); ax.set_yticklabels([f'{n.split(",")[0].replace("--", "–")} ({k})' for n, k in zip(U.name, U.n_dc)], fontsize=5.6)
 ax.set_xlabel('Distance to nearest ≥230 kV substation (km)'); ax.grid(axis='y', lw=0.3)
 ax.legend(fontsize=8, loc='lower center', bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False); ax.set_ylim(-0.8, len(U) - 0.2)
 fig.tight_layout(); save(fig, 'fig25_within_ua_datacentres')
@@ -174,8 +179,7 @@ for i, fu in enumerate(['coal', 'gas', 'nuclear', 'hydro', 'wind', 'solar']):
         ax.set_title(str(y), loc='left', fontsize=8.5); ax.text(0.99, 1.02, t, transform=ax.transAxes, ha='right', va='bottom', fontsize=6, color='#444')
     hs = [plt.scatter([], [], s=size(m), color=FUEL_COLOR[fu], alpha=0.6, label=f'{m:,} MW') for m in (100, 1000, 3000)]
     fig.legend(handles=hs, loc='lower center', ncol=3, fontsize=6.5, bbox_to_anchor=(0.5, -0.02))
-    fig.suptitle(f'{FUEL_LABEL[fu]} capacity in operation by decade (km = capacity-weighted mean distance to nearest urban area)', x=0.02, ha='left', fontsize=9, fontweight='bold')
-    fig.tight_layout(rect=(0, 0.03, 1, 0.97)); n = f'S{i + 1:02d}_decades_{fu}'; save(fig, n, SUPP, 220)
+    fig.tight_layout(rect=(0, 0.03, 1, 1)); n = f'S{i + 1:02d}_decades_{fu}'; save(fig, n, SUPP, 220)
     cap(n, f'{FUEL_LABEL[fu]}: operating capacity in each benchmark year, 1950–2025. Circles sized by plant capacity of that fuel (same scale in every panel and in every supplementary national map). Grey: 2020 urban areas ≥50k. Panel labels give operating GW and capacity-weighted mean distance to the nearest urban area (shown when ≥0.5 GW).')
 
 # ---- S07-S15 regional close-ups ----
@@ -202,7 +206,6 @@ for i, (key, title, bb, km, fuels, note) in enumerate(REG):
             if ext[0] < c.x < ext[2] and ext[1] < c.y < ext[3]: ax.text(c.x, c.y, r.NAME.split('--')[0].split(',')[0], fontsize=5, color='#555', ha='center', zorder=6)
     fl = fuels or [f for f in FUELS if f in set(plants_at(2025).fuel)]
     fuel_legend(axes[1], fl, loc='center left', k=kk, sizes=(50, 500, 2000), bbox_to_anchor=(1.0, 0.5))
-    fig.suptitle(f'Close-up: {title}, 1970 vs 2025', x=0.02, ha='left', fontsize=9.5, fontweight='bold')
     fig.tight_layout(); n = f'S{7 + i:02d}_closeup_{key}'; save(fig, n, SUPP, 220)
     cap(n, f'{title}: operating capacity by fuel in 1970 and 2025. {note} Symbol scale is larger than in national maps (1,000 MW = 67 pt²) and identical in both panels. Grey: 2020 urban areas ≥50k; labels: urban areas >400k.')
 
@@ -277,9 +280,8 @@ for i, (key, title, bb, km) in enumerate([('NorthernVirginia', 'Northern Virgini
          Line2D([], [], marker='s', ls='', mfc='white', mec='#b35806', label='Substation ≥230 kV (large: ≥345)', markersize=5),
          Line2D([], [], color='#e08214', label='Transmission ≥230 kV'), Line2D([], [], marker='o', ls='', color='#9ab7d3', label='Census tract population', markersize=5),
          Line2D([], [], marker='o', ls='', color=FUEL_COLOR['gas'], label='Generating plant (by fuel colour)', markersize=5)]
-    ax.legend(handles=h, loc='upper left', fontsize=6.3, frameon=True, facecolor='white', framealpha=0.85)
+    ax.legend(handles=h, loc='upper center', bbox_to_anchor=(0.5, -0.01), ncol=3, fontsize=6.5, frameon=False)
     med_dc = d.d_sub230.median()
-    ax.set_title(f'{title}: data centres, high-voltage grid and residents — median data centre {med_dc:.1f} km from a ≥230 kV substation', loc='left', fontsize=8)
     fig.tight_layout(); n = f'S{17 + i:02d}_dc_{key}'; save(fig, n, SUPP, 220)
     cap(n, f'{title}. Data centres (merged OSM/Wikidata + PNNL IM3 atlas), ≥230 kV substations and lines (HIFLD-derived), 2025 generating plants and 2020 tract population (circles at tract internal points). The map shows the pattern summarised in the main text: data centres cluster on the high-voltage grid inside the metropolitan area rather than at power plants.')
 
@@ -296,7 +298,6 @@ a = plants_at(2025); a = a[(a.fuel != 'hydro') & (a.cap >= 100)]
 ax.scatter(a.x, a.y, s=size(a.cap), facecolor='none', edgecolor='#222', lw=0.3, zorder=3)
 ax.set_axis_off(); ax.set_xlim(-2.4e6, 2.27e6); ax.set_ylim(2.6e5, 3.2e6)
 cb = fig.colorbar(plt.cm.ScalarMappable(norm=cn, cmap=cmp), ax=ax, shrink=0.55, pad=0.01, ticks=[-0.4, -0.15, 0, 0.15, 0.4, 0.8]); cb.set_label('log(pop 2020 / pop 1970)', fontsize=7); cb.ax.tick_params(labelsize=6)
-ax.set_title('County population change 1970–2020 and 2025 plants ≥100 MW (excl. hydro)', loc='left')
 fig.tight_layout(); save(fig, 'S20_county_pop_change', SUPP, 220)
 cap('S20_county_pop_change', 'County population change 1970–2020 (harmonised 1950–2020 county panel) with 2025 plants ≥100 MW excluding hydro (open circles). Population grew in the Sun Belt metros and suburbs and fell across the rural Plains and Appalachia, where much new wind and the remaining coal capacity sit. This is the population-redistribution term in Figure 23.')
 

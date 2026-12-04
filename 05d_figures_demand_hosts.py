@@ -84,16 +84,18 @@ ax[1].set_xlabel('% of contiguous-US total, 2020'); ax[1].grid(axis='y', visible
 ax[1].legend(fontsize=7, loc='center right'); ax[1].set_title('b  Generation and households, 2020', loc='left')
 bins, blab = ['0.5-2', '2-5', '5-20', 'over_20'], ['0.5–2', '2–5', '5–20', '>20']
 for k, (out, unit, ttl) in enumerate([('elec_per_hh', 'US$ per household per year', 'c  Household electricity expenditure'),
-                                       ('low_burden_pct', 'Percentage points of income', 'd  Energy burden, households ≤80% AMI')]):
+                                       ('low_elec_burden_pct', 'Percentage points of income', 'd  Electricity bill ÷ income, households ≤80% AMI')]):
     d = E[E.outcome == out].set_index('export_ratio').loc[bins]; a = ax[k + 2]
     a.bar(blab, d.difference_vs_under_half, color=MAROON, width=0.55)
     a.errorbar(blab, d.difference_vs_under_half, yerr=1.96 * d.se, fmt='none', ecolor=INK, lw=0.9, capsize=3)
     a.axhline(0, color=INK, lw=0.7); a.set_ylabel(unit); a.set_xlabel('County generation ÷ own demand, 2020'); a.grid(axis='x', visible=False)
     a.set_title(ttl, loc='left')
+    a.text(0.03, 0.96, 'Reference group: counties generating less than\nhalf of their own demand (ratio <0.5)', transform=a.transAxes, va='top', fontsize=6.8, color='#444')
+    a.set_ylim(min(0, a.get_ylim()[0]), a.get_ylim()[1] * 1.25)
 fig.tight_layout()
 fig.text(0.01, -0.035, '(a) Ratio: county share of US operating capacity ÷ county share of US electricity demand. (c, d) Difference from counties generating less than half '
          'their own demand,\nsame state and metro/non-metro status, household-weighted; bars show 95% intervals with standard errors clustered by state. '
-         'Household expenditure and burden: DOE LEAD 2022.\nDemand: EIA SEDS with County Business Patterns. Net generation: EIA-923.',
+         'Household electricity expenditure and income: DOE LEAD 2022.\nDemand: EIA SEDS with County Business Patterns. Net generation: EIA-923.',
          fontsize=6.5, color='#444')
 save(fig, 'fig28_host_counties')
 

@@ -45,14 +45,14 @@ def kitagawa(y0, y1, m):
     a = F[F.year == y0].set_index('fuel'); b = F[F.year == y1].set_index('fuel')
     fu = sorted(set(a.index) | set(b.index))
     s0 = a.share.reindex(fu).fillna(0); s1 = b.share.reindex(fu).fillna(0)
-    d0 = a[m].reindex(fu); d1 = b[m].reindex(fu)
+    d0 = a[m].reindex(fu).where(s0 >= 0.001); d1 = b[m].reindex(fu).where(s1 >= 0.001)   # a fuel under 0.1% of capacity counts as absent in that year
     d0 = d0.fillna(d1); d1 = d1.fillna(d0)   # entering/exiting fuels: their distance enters only through the mix term
     mix = ((s1 - s0) * (d0 + d1) / 2); within = ((d1 - d0) * (s0 + s1) / 2)
     tot0 = (s0 * d0).sum(); tot1 = (s1 * d1).sum()
     out = pd.DataFrame({'mix': mix, 'within': within}); out['fuel'] = out.index
     return tot0, tot1, out
 D = []
-for m in ['d_ua', 'pop50']:
+for m in ['d_ua', 'pop50', 'ddense', 'dbig']:
     for y0, y1 in [(1950, 2025), (1970, 2025), (1950, 1970), (1970, 1990), (1990, 2005 if 2005 in YEARS else 2010), (2010, 2025)]:
         if y1 not in YEARS: continue
         t0, t1, o = kitagawa(y0, y1, m)

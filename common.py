@@ -33,11 +33,28 @@ def gravity(t, weights, lat, lon, sigma_km=50.0, cutoff_km=300.0):
     w = np.asarray(weights)
     return np.array([(w[i] * np.exp(-d * R_EARTH / sigma_km)).sum() for i, d in zip(ind, dist)])
 
-def operating(g, year):
-    """Units operating at end of `year`: opened <= year and (not retired or retired after year)."""
+_PANEL = {}
+def at_year(g, year):
+    """Fuel class and nameplate of each unit as listed in the EIA file nearest to `year` (a tie goes to the earlier file).
+    Units are listed in the files of 1990-1997 (utilities), 1998 (non-utilities) and 2001-2025, so a unit converted from
+    coal to gas counts as coal in the years it burned coal; before 1990 the first listing is used."""
+    f = os.path.join(PROC, 'unit_panel.parquet')
+    if 'unit_id' not in g.columns or not os.path.exists(f): return g
+    if 'p' not in _PANEL: _PANEL['p'] = pd.read_parquet(f, columns=['unit_id', 'obs_year', 'fuel', 'cap_mw'])
+    if year not in _PANEL:
+        p = _PANEL['p']
+        q = p.assign(d=(p.obs_year - year).abs() + 0.5 * (p.obs_year > year)).sort_values('d', kind='stable')
+        _PANEL[year] = q.groupby('unit_id').agg(fuel=('fuel', 'first'), cap_mw=('cap_mw', 'first'))   # first non-missing value
+    v = _PANEL[year]; g = g.copy()
+    g['fuel'] = g.unit_id.map(v.fuel).fillna(g.fuel); g['cap_mw'] = g.unit_id.map(v.cap_mw).fillna(g.cap_mw)
+    return g
+
+def operating(g, year, as_listed=True):
+    """Units operating at end of `year`: opened <= year and (not retired or retired after year), with the fuel class and
+    nameplate listed nearest to that year (as_listed=False keeps each unit's latest fuel class and nameplate)."""
     oy = g.open_year; ry = g.retire_year
     live = g.status_class.isin(['operable', 'retired']) & (oy <= year) & (ry.isna() | (ry > year))
-    return g[live]
+    return at_year(g[live], year) if as_listed else g[live]
 
 def wmedian(x, w):
     """Weighted median: the smallest value at which the cumulative weight reaches half the total (exact weights)."""

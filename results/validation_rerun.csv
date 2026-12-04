@@ -1,0 +1,58 @@
+file,status,detail,max_abs_diff
+c1_barycentre.csv,identical,,0.0
+c1_capacity_factors.csv,identical,,0.0
+c1_capacity_factors_state.csv,identical,,0.0
+c1_capacity_weighted_metrics.csv,identical,,0.0
+c1_change_intervals.csv,identical,,0.0
+c1_counterfactual_series.csv,identical,,0.0
+c1_decomposition.csv,identical,,0.0
+c1_demand_plants_vs_demand.csv,identical,,0.0
+c1_demand_weighted_metrics.csv,identical,,0.0
+c1_eia860m_planned_metrics.csv,identical,,0.0
+c1_footprint_calibration.csv,identical,,0.0
+c1_fuel_shares_and_means.csv,identical,,0.0
+c1_generation_decomposition.csv,identical,,0.0
+c1_generation_weighted_metrics.csv,identical,,0.0
+c1_generation_weighted_series.csv,identical,,0.0
+c1_historical_geography.csv,identical,,0.0
+c1_people_to_plants.csv,identical,,0.0
+c1_plants_vs_people.csv,identical,,0.0
+c1_queue_large_counties.csv,identical,,0.0
+c1_queue_vs_fleet.csv,identical,,0.0
+c1_relative_sprawl.csv,identical,,0.0
+c1_same_year_decomposition.csv,identical,,0.0
+c1_same_year_footprints.csv,identical,,0.0
+c1_supply_demand_by_fuel.csv,identical,,0.0
+c1_supply_demand_by_region.csv,identical,,0.0
+c1_supply_demand_distance.csv,identical,,0.0
+c1_supply_demand_plants_vs_demand.csv,identical,,0.0
+c2_colocation_case_features.csv,identical,,0.0
+c2_datacenter_distance_summary.csv,within tolerance,,2.7995383788947947e-12
+c2_datacenter_features.csv,within tolerance,,1.673540100455284e-05
+c2_datacenter_sensitivity.csv,within tolerance,,2.701838752727781e-12
+c2_matched_by_density_decile.csv,within tolerance,,2.296829393344524e-12
+c2_naics518_onsite_generators.csv,identical,,0.0
+c2_within_ua.csv,within tolerance,,3.3741898164407758e-12
+c3_capacity_concentration.csv,identical,,0.0
+c3_host_costs_by_export_ratio.csv,identical,,0.0
+c3_host_costs_by_fuel.csv,identical,,0.0
+c3_host_costs_specifications.csv,identical,,0.0
+c3_host_county_profile_2020.csv,identical,,0.0
+c3_host_utilities.csv,identical,,0.0
+c3_preopening_income.csv,identical,,0.0
+c3_preopening_income_county_events.csv,identical,,0.0
+c3_preopening_income_sensitivity.csv,identical,,0.0
+validation_capacity_vs_eia.csv,identical,,0.0
+validation_cirillo_check.csv,identical,,0.0
+validation_demand_zone_detail.csv,identical,,0.0
+validation_demand_zone_loads.csv,identical,,0.0
+validation_demand_zone_trends.csv,identical,,0.0
+validation_demand_zone_trends_detail.csv,identical,,0.0
+validation_fleet_reconstruction.csv,identical,,0.0
+validation_link_placebo.csv,identical,,0.0
+validation_second_method.csv,identical,,0.0
+validation_sensitivity.csv,identical,,0.0
+validation_spotcheck_sample.csv,identical,,0.0
+validation_spotchecks.csv,identical,,0.0
+validation_state_flows.csv,identical,,0.0
+validation_state_mismatch.csv,identical,,0.0

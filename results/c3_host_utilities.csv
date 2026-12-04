@@ -1,0 +1,5 @@
+group,scope,counties,cooperative_share_pct,public_share_pct,residential_price_cents_kwh
+exporting counties (more than 2x own use),all,601,19.306200433518846,9.063608022986209,12.561205186524223
+exporting counties (more than 2x own use),non-metro,395,28.39021071036511,10.090646670122661,11.980218498039862
+other counties,all,2499,14.770088206388424,13.270549319487449,13.33751995732884
+other counties,non-metro,1532,29.147026062359473,9.059071371105144,12.300458599148278

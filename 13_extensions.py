@@ -14,7 +14,7 @@
     changed over time, without using post-opening (ACS) residents.
 (5) Data centres vs residents within the same urban area (median distance to >=230 kV substations), urban areas with
     >=3 data centres and >=10 tracts.
-Outputs: results/c1_relative_sprawl.csv, c1_plants_vs_people.csv, c1_barycentre.csv, c3_preopening_income.csv,
+Outputs: results/c1_relative_sprawl.csv, c1_plants_vs_people.csv, c1_barycentre.csv, c3_preopening_income.csv, c3_preopening_income_county_events.csv,
          c2_within_ua.csv"""
 import os, sys, warnings
 import numpy as np, pandas as pd, geopandas as gpd
@@ -78,9 +78,10 @@ Bc = pd.DataFrame(Bc); Bc.to_csv(os.path.join(OUT, 'c1_barycentre.csv'), index=F
 
 # (4) pre-opening host-area income
 sai = pd.read_csv(os.path.join(PROC, 'county_saipe.csv'), dtype={'fips': str, 'fips2020': str})
-SY = [1989, 1993, 1995, 1999, 2009, 2019, 2023]
+SY = sorted(int(y) for y in sai.year.unique())     # 1989, 1993, 1995 and every year from 1997
 SAI_BY = {y: sai[sai.year == y].dropna(subset=['fips2020']).drop_duplicates('fips2020').set_index('fips2020') for y in SY}
 def sai_year(oy):
+    """The latest SAIPE income year before the opening year: the year before for openings from 1998, at most four years earlier before that."""
     c = [s for s in SY if s < oy]
     return c[-1] if c else None
 cnt = gpd.read_file(os.path.join(PROC, 'counties_2020.gpkg')).to_crs(4326)
@@ -108,6 +109,7 @@ for rr_ in ru.itertuples():
             RU[k][c] = near[0] if near else None
 ctr = cp[['fips', 'LATITUDE', 'LONGITUDE', 'pop2020', 'pop2000', 'pop1990', 'pop2010']].copy()
 ctree = tree(ctr.LATITUDE.values, ctr.LONGITUDE.values)
+first_host = pf.groupby(['fuel', 'fips']).open_year.min().to_dict()     # year a county first hosted a plant of each technology
 rows = []
 for r in pf.itertuples():
     sy = sai_year(r.open_year)
@@ -126,7 +128,10 @@ for r in pf.itertuples():
     rc = 'rucc1993' if sy < 1998 else 'rucc2003' if sy < 2008 else 'rucc2013' if sy < 2018 else 'rucc2023'
     hm = RU.get(r.fips, {}).get(rc); rm = np.array([RU.get(f, {}).get(rc) for f in ring.fips])
     same = ok & (rm == hm) if hm is not None else ok
-    rows.append(dict(plant_id=r.plant_id, fuel=r.fuel, cap=r.cap, open_year=r.open_year, saipe_year=sy, host_mhi=host.mhi_2023usd, host_pov=host.pov_all_pct,
+    # ring counties that host the same technology later: sites developers also chose, so resource and land are closer to the host's
+    later = same & np.array([first_host.get((r.fuel, f), -1) > r.open_year for f in ring.fips])
+    rows.append(dict(plant_id=r.plant_id, fips=r.fips, fuel=r.fuel, cap=r.cap, open_year=r.open_year, saipe_year=sy, host_mhi=host.mhi_2023usd, host_pov=host.pov_all_pct,
+                     ring_later_mhi=rv.mhi_2023usd.values[later].mean() if later.sum() >= 3 else np.nan, n_ring_later=int(later.sum()),
                      host_metro=hm, ring_mhi=np.average(rv.mhi_2023usd.values[ok], weights=w[ok]), ring_pov=np.average(rv.pov_all_pct.values[ok], weights=w[ok]),
                      ring_same_mhi=rv.mhi_2023usd.values[same].mean() if same.sum() >= 3 else np.nan,
                      ring_same_pov=rv.pov_all_pct.values[same].mean() if same.sum() >= 3 else np.nan))
@@ -135,14 +140,38 @@ X['mhi_ratio_all'] = X.host_mhi / X.ring_mhi; X['pov_diff_all'] = X.host_pov - X
 X['mhi_ratio'] = X.host_mhi / X.ring_same_mhi; X['pov_diff'] = X.host_pov - X.ring_same_pov
 X = X.dropna(subset=['mhi_ratio'])
 X['period'] = pd.cut(X.open_year, [1989, 2000, 2010, 2020, 2025], labels=['1990–2000', '2001–2010', '2011–2020', '2021–2025'])
+X['mhi_ratio_later'] = X.host_mhi / X.ring_later_mhi
 X.to_csv(os.path.join(PROC, 'preopening_income_plants.csv'), index=False)
-rng = np.random.default_rng(5); S = []
-for (f, p), s in X.groupby(['fuel', 'period'], observed=True):
+rng = np.random.default_rng(5); NB = 1000
+
+def cluster_ci(v, grp, w=None):
+    """Mean of v (weighted by w) with a percentile interval from resampling whole groups (counties), 1,000 draws."""
+    v = np.asarray(v, float); w = np.ones(len(v)) if w is None else np.asarray(w, float); ok = np.isfinite(v); v, w, grp = v[ok], w[ok], np.asarray(grp)[ok]
+    if len(v) == 0: return np.nan, np.nan, np.nan
+    u, inv = np.unique(grp, return_inverse=True); sx = np.bincount(inv, weights=v * w); sw = np.bincount(inv, weights=w)
+    bs = [sx[k].sum() / sw[k].sum() for k in (rng.integers(0, len(u), len(u)) for _ in range(NB))]
+    return sx.sum() / sw.sum(), np.percentile(bs, 2.5), np.percentile(bs, 97.5)
+
+S = []
+for (f, p), s in X.groupby(['fuel', 'period'], observed=True):      # every plant, intervals resampled by county
     if len(s) < 8: continue
-    bs = [s.mhi_ratio.values[rng.integers(0, len(s), len(s))].mean() for _ in range(500)]
-    bp = [s.pov_diff.values[rng.integers(0, len(s), len(s))].mean() for _ in range(500)]
-    S.append(dict(fuel=f, period=str(p), n_plants=len(s), mean_income_ratio=s.mhi_ratio.mean(), lo=np.percentile(bs, 2.5), hi=np.percentile(bs, 97.5),
-                  share_host_poorer=np.mean(s.mhi_ratio < 1), share_nonmetro_host=np.mean(s.host_metro == 'nonmetro'), mean_income_ratio_vs_all_ring=s.mhi_ratio_all.mean(), mean_poverty_diff_pp=s.pov_diff.mean(), pov_lo=np.percentile(bp, 2.5), pov_hi=np.percentile(bp, 97.5)))
+    m, lo, hi = cluster_ci(s.mhi_ratio, s.fips); pm_, plo, phi = cluster_ci(s.pov_diff, s.fips); cw, cwl, cwh = cluster_ci(s.mhi_ratio, s.fips, s.cap)
+    S.append(dict(fuel=f, period=str(p), n_plants=len(s), n_counties=s.fips.nunique(), mean_income_ratio=m, lo=lo, hi=hi,
+                  share_host_poorer=np.mean(s.mhi_ratio < 1), share_nonmetro_host=np.mean(s.host_metro == 'nonmetro'), mean_income_ratio_vs_all_ring=s.mhi_ratio_all.mean(),
+                  mean_poverty_diff_pp=pm_, pov_lo=plo, pov_hi=phi, capacity_weighted_income_ratio=cw, cw_lo=cwl, cw_hi=cwh,
+                  mean_years_between_income_and_opening=(s.open_year - s.saipe_year).mean()))
+# the county as the event: only the first plant of a technology in a county, so that income is measured before any plant of that kind
+E = X.sort_values(['open_year', 'cap'], ascending=[True, False]).drop_duplicates(['fuel', 'fips'])
+E.to_csv(os.path.join(PROC, 'preopening_income_county_events.csv'), index=False)
+Ev = []
+for (f, p), s in E.groupby(['fuel', 'period'], observed=True):
+    if len(s) < 8: continue
+    m, lo, hi = cluster_ci(s.mhi_ratio, s.fips); cw, cwl, cwh = cluster_ci(s.mhi_ratio, s.fips, s.cap); pm_, plo, phi = cluster_ci(s.pov_diff, s.fips)
+    l = s.dropna(subset=['mhi_ratio_later']); lm, ll, lh = cluster_ci(l.mhi_ratio_later, l.fips) if len(l) >= 8 else (np.nan, np.nan, np.nan)
+    Ev.append(dict(fuel=f, period=str(p), n_counties=len(s), mean_income_ratio=m, lo=lo, hi=hi, share_host_poorer=np.mean(s.mhi_ratio < 1),
+                   capacity_weighted_income_ratio=cw, cw_lo=cwl, cw_hi=cwh, mean_poverty_diff_pp=pm_, pov_lo=plo, pov_hi=phi,
+                   n_with_later_hosts_in_ring=len(l), income_ratio_vs_later_hosts=lm, later_lo=ll, later_hi=lh))
+Ev = pd.DataFrame(Ev); Ev.to_csv(os.path.join(OUT, 'c3_preopening_income_county_events.csv'), index=False)
 S = pd.DataFrame(S); S.to_csv(os.path.join(OUT, 'c3_preopening_income.csv'), index=False)
 
 # (5) data centres within the same urban area

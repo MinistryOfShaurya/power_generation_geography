@@ -61,7 +61,7 @@ def summ(F, w=None, label=''):
     out = {'group': label, 'n': len(F)}
     for c in ['d_plant100', 'd_nuclear', 'd_retired_coal', 'd_sub230', 'd_sub345', 'gw_within_50km', 'pop_within_25km', 'd_ua']:
         x = F[c].values; ww = np.ones(len(x)) if w is None else w
-        e, lo, hi = wmean_ci(x, ww, n_boot=300)
+        e, lo, hi = wmean_ci(x, ww, n_boot=1000)
         out[c] = e; out[c + '_lo'] = lo; out[c + '_hi'] = hi
         srt = np.argsort(x); cw = np.cumsum(ww[srt]); out[c + '_median'] = x[srt][np.searchsorted(cw, cw[-1] / 2)]
     out['share_within_10km_sub230'] = np.average(F.d_sub230 <= 10, weights=w if w is not None else None)
@@ -80,6 +80,35 @@ dcF = pd.concat([dc[['id', 'name', 'operator', 'status', 'opening_year', 'footpr
                  F_dc.drop(columns=['group', 'operator', 'opening_year', 'status'])], axis=1)
 dcF['hyperscaler'] = hyper
 dcF.to_csv(os.path.join(OUT, 'c2_datacenter_features.csv'), index=False)
+
+# ---- sensitivity: which substation records count, how buildings are grouped into sites, and weighting by floor area ----
+from sklearn.cluster import DBSCAN
+sa = gpd.read_file(os.path.join(PROC, 'substations.gpkg'), ignore_geometry=True); sa = sa[~sa.STATE.isin(CONUS_EXCL)]
+live = sa.STATUS == 'IN SERVICE'; v230 = sa.MAX_VOLT >= 230; nov = sa.MAX_VOLT.isna()
+SUBS = {'in service, 230 kV or more (baseline)': sa[live & v230],
+        'any status, 230 kV or more': sa[v230],
+        'in service, 230 kV or more, plus records with no voltage and three or more lines': sa[live & (v230 | (nov & (sa.LINES >= 3)))],
+        'in service, 230 kV or more, plus every record with no voltage (upper bound)': sa[live & (v230 | nov)]}
+def wmed(x, w=None):
+    x = np.asarray(x, float); w = np.ones(len(x)) if w is None else np.asarray(w, float); o = np.argsort(x); c = np.cumsum(w[o]); return x[o][np.searchsorted(c, c[-1] / 2)]
+xy = np.c_[gpd.GeoSeries(gpd.points_from_xy(dc.lon, dc.lat), crs=4326).to_crs(5070).x, gpd.GeoSeries(gpd.points_from_xy(dc.lon, dc.lat), crs=4326).to_crs(5070).y]
+area = dc.footprint_sqft_sum.fillna(dc.footprint_sqft_max).values
+def sites(r_m):
+    """Data-centre records closer than r_m to one another (chained) form one site at their mean position."""
+    lab = DBSCAN(eps=r_m, min_samples=1).fit(xy).labels_
+    d = pd.DataFrame({'lab': lab, 'lat': dc.lat.values, 'lon': dc.lon.values, 'area': area}).groupby('lab').agg(lat=('lat', 'mean'), lon=('lon', 'mean'), area=('area', 'sum'), n=('lat', 'size'))
+    return d
+sens = []
+for sname, sub in SUBS.items():
+    t = tree(sub.lat.values, sub.lon.values); dt = nearest_km(t, tr.plat.values, tr.plon.values)[0][:, 0]
+    for gname, d in [('records as merged (150 to 500 m rule)', pd.DataFrame({'lat': dc.lat.values, 'lon': dc.lon.values, 'area': area, 'n': 1})),
+                     ('sites: records within 1 km merged', sites(1000)), ('sites: records within 2 km merged', sites(2000))]:
+        if sname != list(SUBS)[0] and not gname.startswith('records'): continue
+        dd = nearest_km(t, d.lat.values, d.lon.values)[0][:, 0]; ok = d.area.notna().values & (d.area.values > 0)
+        sens.append(dict(substations=sname, n_substations=len(sub), data_centres=gname, n_sites=len(d), dc_median_km=wmed(dd), dc_share_within_10km=float(np.mean(dd <= 10)),
+                         dc_median_km_weighted_by_floor_area=wmed(dd[ok], d.area.values[ok]), n_with_floor_area=int(ok.sum()),
+                         residents_median_km=wmed(dt, POP), residents_share_within_10km=float(np.average(dt <= 10, weights=POP))))
+SENS = pd.DataFrame(sens); SENS.to_csv(os.path.join(OUT, 'c2_datacenter_sensitivity.csv'), index=False)
 
 # ratio test: are data centres closer to generation *relative to* how close they are to people?
 # Compare DCs with population-weighted tracts matched on population within 25 km (coarse exact matching on deciles).
@@ -144,6 +173,15 @@ for st in ['active', 'operational']:
     qrows.append(dict(status=st, fuel='all', gw=s.mw.sum() / 1000, n=len(s), pop25_share=np.average(s.pop_within_25km_share, weights=s.mw),
                       d_ua=np.average(s.d_ua, weights=s.mw), d_sub345=np.average(s.d_sub345, weights=s.mw), share_county_in_ua=np.average(s.d_ua <= 0, weights=s.mw)))
 Q = pd.DataFrame(qrows); Q.to_csv(os.path.join(OUT, 'c1_queue_vs_fleet.csv'), index=False)
+# queue requests are located by county, so a centroid says little in a very large county: how much of the queue is in such counties?
+akm = cnt.set_index('fips').aland_km2 if 'fips' in cnt else cnt.set_index('GEOID').aland_km2
+q['county_km2'] = q.fips.map(akm); gj['county_km2'] = gj.GEOID.map(akm); lc = []
+for name, s_, w_ in [('active queue', q[q.q_status == 'active'], 'mw'), ('operational (queue records)', q[q.q_status == 'operational'], 'mw'), ('operating fleet 2025 (county-centroid method)', gj, 'cap')]:
+    small = s_[s_.county_km2 <= 5000]
+    lc.append(dict(group=name, gw=s_[w_].sum() / 1000, share_of_capacity_in_counties_over_5000_km2=float(s_.loc[s_.county_km2 > 5000, w_].sum() / s_[w_].sum()),
+                   d_ua_all_counties=np.average(s_.d_ua, weights=s_[w_]), d_ua_counties_up_to_5000_km2=np.average(small.d_ua, weights=small[w_]),
+                   pop25_share_all=np.average(s_.pop_within_25km_share, weights=s_[w_]), pop25_share_counties_up_to_5000_km2=np.average(small.pop_within_25km_share, weights=small[w_])))
+pd.DataFrame(lc).to_csv(os.path.join(OUT, 'c1_queue_large_counties.csv'), index=False)
 # EIA-860M planned (point locations) as a second source
 pm = gpd.read_file(os.path.join(PROC, 'eia860m_planned.gpkg'))
 pm = pm[~pm.plant_state.isin(CONUS_EXCL) & pm.lat.notna()]
@@ -164,3 +202,4 @@ print(S[['group', 'n', 'd_plant100', 'd_plant100_median', 'd_sub230_median', 'd_
 print(M.pivot(index='decile', columns='var', values=['dc', 'load']).round(1).to_string())
 print(Q.round(3).to_string()); print(pd.DataFrame(P2).round(3).to_string())
 print(cc[['case', 'd_sub345', 'pop_within_25km', 'd_ua']].round(1).to_string())
+print(SENS.round(2).to_string()); print(pd.DataFrame(lc).round(3).to_string())

@@ -1,0 +1,7 @@
+substations,n_substations,data_centres,n_sites,dc_median_km,dc_share_within_10km,dc_median_km_weighted_by_floor_area,n_with_floor_area,residents_median_km,residents_share_within_10km
+"in service, 230 kV or more (baseline)",6618,records as merged (150 to 500 m rule),1334,3.972417321904575,0.8553223388305847,6.8155081066013405,1204,7.424057651498221,0.6311964010548813
+"in service, 230 kV or more (baseline)",6618,sites: records within 1 km merged,711,4.62321954268763,0.8073136427566807,6.8155081066013405,626,7.424057651498221,0.6311964010548813
+"in service, 230 kV or more (baseline)",6618,sites: records within 2 km merged,599,5.118793151600308,0.7829716193656093,6.457274177994192,529,7.424057651498221,0.6311964010548813
+"any status, 230 kV or more",6925,records as merged (150 to 500 m rule),1334,3.956935199785669,0.8583208395802099,6.401930442994167,1204,7.327691689467702,0.635986154251623
+"in service, 230 kV or more, plus records with no voltage and three or more lines",9624,records as merged (150 to 500 m rule),1334,3.7144171092563627,0.8793103448275862,6.390057211131374,1204,6.447179193727367,0.6940854543785865
+"in service, 230 kV or more, plus every record with no voltage (upper bound)",23089,records as merged (150 to 500 m rule),1334,2.526830278007657,0.9355322338830585,4.670579676969665,1204,4.118591644455277,0.8347283424089029

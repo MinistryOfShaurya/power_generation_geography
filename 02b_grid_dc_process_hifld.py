@@ -14,7 +14,9 @@ for c in ["MAX_VOLT","MIN_VOLT","LINES"]:
 s["lon"] = s.geometry.x; s["lat"] = s.geometry.y
 s = s.to_crs(5070)
 s.to_file(OUT / "substations.gpkg", layer="substations", driver="GPKG")
-hv = s[s["MAX_VOLT"] >= 230].copy()
+# high-voltage set: substations in service with a recorded maximum voltage of 230 kV or more. Records that are proposed, under
+# construction, inactive or of unknown status are left out; the sensitivity to that and to the records with no voltage is in 04.
+hv = s[(s["MAX_VOLT"] >= 230) & (s["STATUS"] == "IN SERVICE")].copy()
 hv["ge345kv"] = hv["MAX_VOLT"] >= 345
 hv.to_file(OUT / "substations_hv.gpkg", layer="substations_hv", driver="GPKG")
 print("substations", len(s), "hv>=230", len(hv), ">=345", int(hv.ge345kv.sum()))

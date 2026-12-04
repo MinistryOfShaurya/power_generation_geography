@@ -1,38 +1,38 @@
-plant_id,gen_id,gen_id_raw,plant_name,state,county,technology,prime_mover,energy_source,cap_mw,summer_mw,status_class,status,open_year,retire_year,planned_retire_year,source,lat,lon,coord_source,fuel,backfilled,retire_year_imputed
-7556,1,1,State Farm,IL,McLean,Petroleum Liquids,IC,DFO,1.7,1.7,operable,SB,1996.0,,,EIA-860 2025,40.4535,-88.9605,EIA plant file,oil,False,False
-7556,2,2,State Farm,IL,McLean,Petroleum Liquids,IC,DFO,1.7,1.7,operable,SB,1996.0,,,EIA-860 2025,40.4535,-88.9605,EIA plant file,oil,False,False
-7556,3,3,State Farm,IL,McLean,Petroleum Liquids,IC,DFO,1.7,1.7,operable,SB,1996.0,,,EIA-860 2025,40.4535,-88.9605,EIA plant file,oil,False,False
-54294,1,1,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,operable,SB,2005.0,,,EIA-860 2025,44.8256,-93.1139,EIA plant file,oil,False,False
-54294,2,2,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,operable,SB,2005.0,,,EIA-860 2025,44.8256,-93.1139,EIA plant file,oil,False,False
-54294,3,3,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,operable,SB,2005.0,,,EIA-860 2025,44.8256,-93.1139,EIA plant file,oil,False,False
-54294,4,4,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,operable,SB,2005.0,,,EIA-860 2025,44.8256,-93.1139,EIA plant file,oil,False,False
-57207,1,1,Thomson Reuters Data Center Bldg ES101,MN,Dakota,Petroleum Liquids,IC,DFO,1.2,0.6,operable,SB,2009.0,,,EIA-860 2025,44.8244,-93.1139,EIA plant file,oil,False,False
-57994,PV1,PV1,Apple Data Center PV,NC,Catawba,Solar Photovoltaic,PV,SUN,21.0,20.0,operable,OA,2013.0,,,EIA-860 2025,35.588135,-81.25198,EIA plant file,solar,False,False
-58472,1,1,Buena Vista Biomass Power,CA,Amador,Wood/Wood Waste Biomass,ST,WDS,22.5,17.8,operable,OS,2012.0,,,EIA-860 2025,38.277778,-120.913611,EIA plant file,other,False,False
-58701,PV2,PV2,Apple Data Center - PV2,NC,Catawba,Solar Photovoltaic,PV,SUN,20.0,19.4,operable,OP,2013.0,,,EIA-860 2025,35.738889,-81.207778,EIA plant file,solar,False,False
-59472,NVC7,NVC7,Ft. Churchill PV,NV,Lyon,Solar Photovoltaic,PV,SUN,19.9,19.5,operable,OP,2015.0,,,EIA-860 2025,39.128056,-119.14,EIA plant file,solar,False,False
-59474,DCPV3,DCPV3,Apple Data Center PV3,NC,Catawba,Solar Photovoltaic,PV,SUN,17.5,17.5,operable,OP,2015.0,,,EIA-860 2025,35.715,-81.15,EIA plant file,solar,False,False
-61464,G-1,G-1,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,operable,SB,2011.0,,,EIA-860 2025,37.376248,-121.970706,EIA plant file,oil,False,False
-61464,G-2,G-2,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,operable,SB,2011.0,,,EIA-860 2025,37.376248,-121.970706,EIA plant file,oil,False,False
-61464,G-3,G-3,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,operable,SB,2011.0,,,EIA-860 2025,37.376248,-121.970706,EIA plant file,oil,False,False
-61464,G-4,G-4,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,operable,SB,2011.0,,,EIA-860 2025,37.376248,-121.970706,EIA plant file,oil,False,False
-61464,G-5,G-5,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,operable,SB,2011.0,,,EIA-860 2025,37.376248,-121.970706,EIA plant file,oil,False,False
-61464,G-6,G-6,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,operable,SB,2011.0,,,EIA-860 2025,37.376248,-121.970706,EIA plant file,oil,False,False
-64404,CPTPV,CPTPV,Mesa Carport PV,AZ,Maricopa,Solar Photovoltaic,PV,SUN,3.6,3.6,operable,OP,2020.0,,,EIA-860 2025,33.347,-111.602,EIA plant file,solar,False,False
-64404,GFTPV,GFTPV,Mesa Carport PV,AZ,Maricopa,Solar Photovoltaic,PV,SUN,1.0,1.0,operable,OP,2020.0,,,EIA-860 2025,33.347,-111.602,EIA plant file,solar,False,False
-54294,2178,2178,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,1.5,0.7,retired,RE,1990.0,2005.0,,EIA-860 2025,44.8256,-93.1139,EIA plant file,oil,False,False
-54294,2179,2179,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,1.5,0.7,retired,RE,1990.0,2005.0,,EIA-860 2025,44.8256,-93.1139,EIA plant file,oil,False,False
-54294,2180,2180,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.7,retired,RE,1990.0,2005.0,,EIA-860 2025,44.8256,-93.1139,EIA plant file,oil,False,False
-56247,1,1,West Group Data Center F,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,retired,RE,2004.0,2024.0,,EIA-860 2025,44.8283,-93.1167,EIA plant file,oil,False,False
-56247,2,2,West Group Data Center F,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,retired,RE,2004.0,2024.0,,EIA-860 2025,44.8283,-93.1167,EIA plant file,oil,False,False
-56247,3,3,West Group Data Center F,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,retired,RE,2004.0,2024.0,,EIA-860 2025,44.8283,-93.1167,EIA plant file,oil,False,False
-56247,4,4,West Group Data Center F,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,retired,RE,2004.0,2024.0,,EIA-860 2025,44.8283,-93.1167,EIA plant file,oil,False,False
-57208,1,1,Thomson Reuters Data Center Bldg H,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,retired,RE,2007.0,2024.0,,EIA-860 2025,44.8289,-93.1167,EIA plant file,oil,False,False
-57208,2,2,Thomson Reuters Data Center Bldg H,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,retired,RE,2007.0,2024.0,,EIA-860 2025,44.8289,-93.1167,EIA plant file,oil,False,False
-57208,3,3,Thomson Reuters Data Center Bldg H,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,retired,RE,2007.0,2024.0,,EIA-860 2025,44.8289,-93.1167,EIA plant file,oil,False,False
-57208,4,4,Thomson Reuters Data Center Bldg H,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,retired,RE,2007.0,2024.0,,EIA-860 2025,44.8289,-93.1167,EIA plant file,oil,False,False
-58264,FC1,FC1,Apple Data Center - Fuel Cell 1&2,NC,Catawba,Landfill Gas,FC,LFG,5.0,4.8,retired,RE,2012.0,2021.0,,EIA-860 2025,35.588333,-81.266667,EIA plant file,other,False,False
-58264,FC2,FC2,Apple Data Center - Fuel Cell 1&2,NC,Catawba,Landfill Gas,FC,LFG,5.5,5.2,retired,RE,2013.0,2021.0,,EIA-860 2025,35.588333,-81.266667,EIA plant file,other,False,False
-58466,MSA1,MSA1,Mesa Solar Array,AZ,Maricopa,Solar Photovoltaic,PV,SUN,4.0,4.0,retired,RE,2013.0,2016.0,,EIA-860 2025,33.346944,-111.603056,EIA plant file,solar,False,False
-63604,EXN02,EXN02,Extreme San Ignacio,CA,Santa Clara,Other Natural Gas,FC,NG,1.0,1.0,retired,RE,2019.0,2024.0,,EIA-860 2025,37.237,-121.78532,EIA plant file,gas,False,False
-63607,EXN01,EXN01,Extreme Via Del Oro,CA,Santa Clara,Other Natural Gas,FC,NG,1.2,1.2,retired,RE,2019.0,2024.0,,EIA-860 2025,37.23811,-121.78532,EIA plant file,gas,False,False
+unit_id,plant_id,gen_id,gen_id_raw,plant_name,state,county,technology,prime_mover,energy_source,cap_mw,summer_mw,fuel,open_year,status,planned_retire_year,n_ids,n_plant_codes,first_obs,last_obs,n_files,fuel_first,status_class,retire_year,retire_basis,retire_year_imputed,source,backfilled,lat,lon,coord_source
+15111,7556,1,1,State Farm,IL,McLean,Petroleum Liquids,IC,DFO,1.7,1.7,oil,1996.0,SB,,1.0,1.0,1996.0,2025.0,12.0,oil,operable,,,False,EIA-860 2025,False,40.4535,-88.9605,EIA plant file
+15112,7556,2,2,State Farm,IL,McLean,Petroleum Liquids,IC,DFO,1.7,1.7,oil,1996.0,SB,,1.0,1.0,2005.0,2025.0,9.0,oil,operable,,,False,EIA-860 2025,False,40.4535,-88.9605,EIA plant file
+15113,7556,3,3,State Farm,IL,McLean,Petroleum Liquids,IC,DFO,1.7,1.7,oil,1996.0,SB,,1.0,1.0,2005.0,2025.0,9.0,oil,operable,,,False,EIA-860 2025,False,40.4535,-88.9605,EIA plant file
+20305,54294,1,1,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2005.0,SB,,1.0,1.0,2005.0,2025.0,9.0,oil,operable,,,False,EIA-860 2025,False,44.8256,-93.1139,EIA plant file
+20306,54294,2,2,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2005.0,SB,,1.0,1.0,2005.0,2025.0,9.0,oil,operable,,,False,EIA-860 2025,False,44.8256,-93.1139,EIA plant file
+20307,54294,2178,2178,West Group  Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,1.5,0.7,oil,1990.0,RE,,1.0,1.0,1998.0,2001.0,2.0,oil,retired,2005.0,reported,False,EIA-860M retired inventory,False,44.8256,-93.1139,EIA plant file
+20308,54294,2179,2179,West Group  Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,1.5,0.7,oil,1990.0,RE,,1.0,1.0,1998.0,2001.0,2.0,oil,retired,2005.0,reported,False,EIA-860M retired inventory,False,44.8256,-93.1139,EIA plant file
+20309,54294,2180,2180,West Group  Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.7,oil,1990.0,RE,,1.0,1.0,1998.0,2001.0,2.0,oil,retired,2005.0,reported,False,EIA-860M retired inventory,False,44.8256,-93.1139,EIA plant file
+20310,54294,3,3,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2005.0,SB,,1.0,1.0,2005.0,2025.0,9.0,oil,operable,,,False,EIA-860 2025,False,44.8256,-93.1139,EIA plant file
+20311,54294,4,4,West Group Data Center,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2005.0,SB,,1.0,1.0,2005.0,2025.0,9.0,oil,operable,,,False,EIA-860 2025,False,44.8256,-93.1139,EIA plant file
+24310,56247,1,1,West Group Data Center F,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2004.0,RE,,1.0,1.0,2005.0,2022.0,7.0,oil,retired,2024.0,reported,False,EIA-860M retired inventory,False,44.8283,-93.1167,EIA plant file
+24311,56247,2,2,West Group Data Center F,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2004.0,RE,,1.0,1.0,2005.0,2022.0,7.0,oil,retired,2024.0,reported,False,EIA-860M retired inventory,False,44.8283,-93.1167,EIA plant file
+24312,56247,3,3,West Group Data Center F,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2004.0,RE,,1.0,1.0,2005.0,2022.0,7.0,oil,retired,2024.0,reported,False,EIA-860M retired inventory,False,44.8283,-93.1167,EIA plant file
+24313,56247,4,4,West Group Data Center F,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2004.0,RE,,1.0,1.0,2005.0,2022.0,7.0,oil,retired,2024.0,reported,False,EIA-860M retired inventory,False,44.8283,-93.1167,EIA plant file
+26309,57207,1,1,Thomson Reuters Data Center Bldg ES101,MN,Dakota,Petroleum Liquids,IC,DFO,1.2,0.6,oil,2009.0,SB,,1.0,1.0,2010.0,2025.0,7.0,oil,operable,,,False,EIA-860 2025,False,44.8244,-93.1139,EIA plant file
+26310,57208,1,1,Thomson Reuters Data Center Bldg H,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2007.0,RE,,1.0,1.0,2010.0,2022.0,5.0,oil,retired,2024.0,reported,False,EIA-860M retired inventory,False,44.8289,-93.1167,EIA plant file
+26311,57208,2,2,Thomson Reuters Data Center Bldg H,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2007.0,RE,,1.0,1.0,2010.0,2022.0,5.0,oil,retired,2024.0,reported,False,EIA-860M retired inventory,False,44.8289,-93.1167,EIA plant file
+26312,57208,3,3,Thomson Reuters Data Center Bldg H,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2007.0,RE,,1.0,1.0,2010.0,2022.0,5.0,oil,retired,2024.0,reported,False,EIA-860M retired inventory,False,44.8289,-93.1167,EIA plant file
+26313,57208,4,4,Thomson Reuters Data Center Bldg H,MN,Dakota,Petroleum Liquids,IC,DFO,2.0,0.6,oil,2007.0,RE,,1.0,1.0,2010.0,2022.0,5.0,oil,retired,2024.0,reported,False,EIA-860M retired inventory,False,44.8289,-93.1167,EIA plant file
+27564,57994,PV1,PV1,Apple Data Center PV,NC,Catawba,Solar Photovoltaic,PV,SUN,21.0,20.0,solar,2013.0,OA,,1.0,1.0,2013.0,2025.0,6.0,solar,operable,,,False,EIA-860 2025,False,35.588135,-81.25198,EIA plant file
+28026,58264,FC1,FC1,Apple Data Center - Fuel Cell 1&2,NC,Catawba,Landfill Gas,FC,LFG,5.0,4.8,other,2012.0,RE,,1.0,1.0,2013.0,2019.0,3.0,other,retired,2021.0,reported,False,EIA-860M retired inventory,False,35.588333,-81.266667,EIA plant file
+28027,58264,FC2,FC2,Apple Data Center - Fuel Cell 1&2,NC,Catawba,Landfill Gas,FC,LFG,5.5,5.2,other,2013.0,RE,,1.0,1.0,2013.0,2019.0,3.0,other,retired,2021.0,reported,False,EIA-860M retired inventory,False,35.588333,-81.266667,EIA plant file
+28353,58466,MSA1,MSA1,Mesa Solar Array,AZ,Maricopa,Solar Photovoltaic,PV,SUN,4.0,4.0,solar,2013.0,RE,,1.0,1.0,2013.0,2013.0,1.0,solar,retired,2016.0,reported,False,EIA-860M retired inventory,False,33.346944,-111.603056,EIA plant file
+28362,58472,1,1,Buena Vista Biomass Power,CA,Amador,Wood/Wood Waste Biomass,ST,WDS,22.5,17.8,other,2012.0,OS,,1.0,1.0,2013.0,2025.0,4.0,other,operable,,,False,EIA-860 2025,False,38.277778,-120.913611,EIA plant file
+28712,58701,PV2,PV2,Apple Data Center - PV2,NC,Catawba,Solar Photovoltaic,PV,SUN,20.0,19.4,solar,2013.0,OP,,1.0,1.0,2013.0,2025.0,6.0,solar,operable,,,False,EIA-860 2025,False,35.738889,-81.207778,EIA plant file
+29652,59472,NVC7,NVC7,Ft. Churchill PV,NV,Lyon,Solar Photovoltaic,PV,SUN,19.9,19.5,solar,2015.0,OP,,1.0,1.0,2016.0,2025.0,5.0,solar,operable,,,False,EIA-860 2025,False,39.128056,-119.14,EIA plant file
+29654,59474,DCPV3,DCPV3,Apple Data Center PV3,NC,Catawba,Solar Photovoltaic,PV,SUN,17.5,17.5,solar,2015.0,OP,,1.0,1.0,2016.0,2025.0,5.0,solar,operable,,,False,EIA-860 2025,False,35.715,-81.15,EIA plant file
+31946,61464,G-1,G-1,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,oil,2011.0,SB,,1.0,1.0,2019.0,2025.0,4.0,oil,operable,,,False,EIA-860 2025,False,37.376248,-121.970706,EIA plant file
+31947,61464,G-2,G-2,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,oil,2011.0,SB,,1.0,1.0,2019.0,2025.0,4.0,oil,operable,,,False,EIA-860 2025,False,37.376248,-121.970706,EIA plant file
+31948,61464,G-3,G-3,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,oil,2011.0,SB,,1.0,1.0,2019.0,2025.0,4.0,oil,operable,,,False,EIA-860 2025,False,37.376248,-121.970706,EIA plant file
+31949,61464,G-4,G-4,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,oil,2011.0,SB,,1.0,1.0,2019.0,2025.0,4.0,oil,operable,,,False,EIA-860 2025,False,37.376248,-121.970706,EIA plant file
+31950,61464,G-5,G-5,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,oil,2011.0,SB,,1.0,1.0,2019.0,2025.0,4.0,oil,operable,,,False,EIA-860 2025,False,37.376248,-121.970706,EIA plant file
+31951,61464,G-6,G-6,"CoreSite Real Estate 2972 Stender, L.P.",CA,Santa Clara,Petroleum Liquids,IC,DFO,2.0,2.0,oil,2011.0,SB,,1.0,1.0,2019.0,2025.0,4.0,oil,operable,,,False,EIA-860 2025,False,37.376248,-121.970706,EIA plant file
+34407,63604,EXN02,EXN02,Extreme San Ignacio,CA,Santa Clara,Other Natural Gas,FC,NG,1.0,1.0,gas,2019.0,RE,,1.0,1.0,2019.0,2022.0,2.0,gas,retired,2024.0,reported,False,EIA-860M retired inventory,False,37.237,-121.78532,EIA plant file
+34410,63607,EXN01,EXN01,Extreme Via Del Oro,CA,Santa Clara,Other Natural Gas,FC,NG,1.2,1.2,gas,2019.0,RE,,1.0,1.0,2019.0,2022.0,2.0,gas,retired,2024.0,reported,False,EIA-860M retired inventory,False,37.23811,-121.78532,EIA plant file
+35251,64404,CPTPV,CPTPV,Mesa Carport PV,AZ,Maricopa,Solar Photovoltaic,PV,SUN,3.6,3.6,solar,2020.0,OP,,1.0,1.0,2022.0,2025.0,3.0,solar,operable,,,False,EIA-860 2025,False,33.347,-111.602,EIA plant file
+35252,64404,GFTPV,GFTPV,Mesa Carport PV,AZ,Maricopa,Solar Photovoltaic,PV,SUN,1.0,1.0,solar,2020.0,OP,,1.0,1.0,2022.0,2025.0,3.0,solar,operable,,,False,EIA-860 2025,False,33.347,-111.602,EIA plant file

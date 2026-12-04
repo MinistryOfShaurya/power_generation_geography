@@ -2,14 +2,14 @@
 Re-uses the plant-level file written by 13 (data_processed/preopening_income_plants.csv gives plant, fuel, open year, SAIPE year)
 and recomputes the host/ring income ratio for wind, solar and gas under:
   ring radii 30-100 km, 50-150 km (baseline), 100-200 km; same-status vs all-status rings (unweighted);
-  plants >=20 MW (baseline) vs >=100 MW.
+  plants >=20 MW (baseline) vs >=100 MW. Intervals resample counties (1,000 draws).
 Output: results/c3_preopening_income_sensitivity.csv"""
 import os, sys, warnings
 import numpy as np, pandas as pd
 warnings.filterwarnings('ignore')
 sys.path.insert(0, os.path.dirname(__file__)); from common import *
 
-X = pd.read_csv(os.path.join(PROC, 'preopening_income_plants.csv'), dtype={'saipe_year': int})
+X = pd.read_csv(os.path.join(PROC, 'preopening_income_plants.csv'), dtype={'saipe_year': int, 'fips': str})
 pm = pd.read_parquet(os.path.join(PROC, 'plant_geometry_metrics.parquet'))[['plant_id', 'lat', 'lon']]
 X = X.merge(pm, on='plant_id', how='left')
 sai = pd.read_csv(os.path.join(PROC, 'county_saipe.csv'), dtype={'fips': str, 'fips2020': str})
@@ -35,7 +35,7 @@ for r in ru.itertuples():
 import geopandas as gpd
 cnt = gpd.read_file(os.path.join(PROC, 'counties_2020.gpkg')).to_crs(4326)
 hp = gpd.sjoin(gpd.GeoDataFrame(X[['plant_id']], geometry=gpd.points_from_xy(X.lon, X.lat), crs=4326), cnt[['fips', 'geometry']], predicate='within')
-X['fips'] = X.plant_id.map(hp.drop_duplicates('plant_id').set_index('plant_id').fips)
+X['fips'] = X.plant_id.map(hp.drop_duplicates('plant_id').set_index('plant_id').fips).fillna(X.get('fips'))
 
 def ratio(r, lo, hi, same):
     tab = SAI[r.saipe_year]
@@ -57,7 +57,8 @@ for lo, hi in [(30, 100), (50, 150), (100, 200)]:
             s['r'] = [ratio(r, lo, hi, same) for r in s.itertuples()]
             for (f, p), t in s.dropna(subset=['r']).groupby(['fuel', 'period']):
                 if len(t) < 15: continue
-                bs = [t.r.values[rng.integers(0, len(t), len(t))].mean() for _ in range(400)]
+                u, inv = np.unique(t.fips.values, return_inverse=True); sx = np.bincount(inv, weights=t.r.values); sn = np.bincount(inv)   # counties resampled
+                bs = [sx[k].sum() / sn[k].sum() for k in (rng.integers(0, len(u), len(u)) for _ in range(1000))]
                 out.append(dict(ring=f'{lo}-{hi} km', same_status=same, min_mw=mincap, fuel=f, period=p, n=len(t), ratio=t.r.mean(), lo=np.percentile(bs, 2.5), hi=np.percentile(bs, 97.5), share_poorer=(t.r < 1).mean()))
 O = pd.DataFrame(out); O.to_csv(os.path.join(OUT, 'c3_preopening_income_sensitivity.csv'), index=False)
 pd.set_option('display.width', 200); print(O[O.fuel.isin(['wind', 'solar'])].round(3).to_string())
