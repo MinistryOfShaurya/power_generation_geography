@@ -13,11 +13,11 @@
   <img src="assets/concept.png" alt="Cities, power plants moving away from them along a lengthening transmission line, and the households beside the plants carrying the energy burden" width="760">
 </p>
 
-<p align="center"><em>Replication code and data for measuring how far US electricity generation sits from the people it serves, every decade from 1950 to 2025, using the tools transport geographers built for logistics sprawl.</em></p>
+<p align="center"><em>Replication code and data for measuring how far US electricity generation sits from the people it serves, every decade from 1950 to 2025.</em></p>
 
 ---
 
-## What the study finds
+## Main Findings
 
 | | 1970 | 2025 | File |
 |---|---|---|---|
