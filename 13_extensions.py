@@ -84,7 +84,10 @@ def sai_year(oy):
     c = [s for s in SY if s < oy]
     return c[-1] if c else None
 cnt = gpd.read_file(os.path.join(PROC, 'counties_2020.gpkg')).to_crs(4326)
-plants = g[g.status_class.isin(['operable', 'retired']) & g.open_year.between(1990, 2025)].copy()
+# a site opens with its first unit, whatever its date: expansions of sites that had a unit before 1990 are not new sites
+built = g[g.status_class.isin(['operable', 'retired']) & g.open_year.notna()]
+first = built.groupby('plant_id').open_year.min()
+plants = built[built.plant_id.isin(first[first.between(1990, 2025)].index)].copy()
 plants['fgrp'] = plants.fuel.replace({'gas_peaker': 'gas'})
 pf = plants.groupby('plant_id').agg(cap=('cap_mw', 'sum'), open_year=('open_year', 'min'), lat=('lat', 'first'), lon=('lon', 'first'),
                                     fuel=('fgrp', lambda s: s.value_counts().index[0]), coord=('coord_source', 'first')).reset_index()
@@ -92,10 +95,17 @@ pf = pf[(pf.cap >= 20) & ~pf.coord.str.startswith('county', na=False)]
 pts = gpd.GeoDataFrame(pf, geometry=gpd.points_from_xy(pf.lon, pf.lat), crs=4326)
 pf = gpd.sjoin(pts, cnt[['fips', 'geometry']], predicate='within', how='inner').drop(columns='index_right')
 ru = pd.read_csv(os.path.join(PROC, 'county_rucc.csv'), dtype={'fips': str, 'fips2020': str})
-RU = {}
+RU = {}; VC = ['rucc1993', 'rucc2003', 'rucc2013', 'rucc2023']
 for rr_ in ru.itertuples():
     k = rr_.fips2020 if isinstance(rr_.fips2020, str) else rr_.fips
-    RU[k] = {c: ('metro' if pd.notna(getattr(rr_, c)) and int(getattr(rr_, c)) <= 3 else 'nonmetro' if pd.notna(getattr(rr_, c)) else None) for c in ['rucc1993', 'rucc2003', 'rucc2013', 'rucc2023']}
+    RU[k] = {c: ('metro' if pd.notna(getattr(rr_, c)) and int(getattr(rr_, c)) <= 3 else 'nonmetro' if pd.notna(getattr(rr_, c)) else None) for c in VC}
+    # a vintage with no code for this county (Connecticut's old counties in RUCC 2023, renamed or merged counties) takes the
+    # status from the nearest vintage that has one, so every host is compared with counties of its own status
+    st_ = [RU[k][c] for c in VC]
+    for i, c in enumerate(VC):
+        if st_[i] is None:
+            near = [st_[j] for j in sorted(range(4), key=lambda j: (abs(j - i), j)) if st_[j] is not None]
+            RU[k][c] = near[0] if near else None
 ctr = cp[['fips', 'LATITUDE', 'LONGITUDE', 'pop2020', 'pop2000', 'pop1990', 'pop2010']].copy()
 ctree = tree(ctr.LATITUDE.values, ctr.LONGITUDE.values)
 rows = []
@@ -147,8 +157,7 @@ uaj = ua[['UACE', 'NAME', 'geometry']]
 tj = gpd.sjoin(gpd.GeoDataFrame(tr[['pop_total', 'd_sub230']], geometry=gpd.points_from_xy(tr.plon, tr.plat), crs=4326).to_crs(5070), uaj, predicate='within')
 dj = gpd.sjoin(gpd.GeoDataFrame(dcf[['d_sub230']], geometry=gpd.points_from_xy(dcf.lon, dcf.lat), crs=4326).to_crs(5070), uaj, predicate='within')
 W = []
-def wmed(x, w):
-    o = np.argsort(x); c = np.cumsum(w[o]); return x[o][np.searchsorted(c, c[-1] / 2)]
+wmed = wmedian
 for u, d in dj.groupby('UACE'):
     t = tj[tj.UACE == u]
     if len(d) < 3 or len(t) < 10: continue

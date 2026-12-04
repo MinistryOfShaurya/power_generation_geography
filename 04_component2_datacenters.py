@@ -19,7 +19,7 @@ op = g[g.status_class == 'operable']
 plants = op.groupby('plant_id').agg(cap=('cap_mw', 'sum'), lat=('lat', 'first'), lon=('lon', 'first'),
                                     main_fuel=('fuel', lambda s: s.value_counts().index[0])).reset_index()
 big = plants[plants.cap >= 100]
-nuc = plants[plants.main_fuel == 'nuclear']
+nuc = plants[plants.plant_id.isin(op.loc[op.fuel == 'nuclear', 'plant_id'])]   # every site with an operating reactor
 rc = gpd.read_file(os.path.join(PROC, 'retired_coal_sites.gpkg'))
 rc = rc[~rc.state.isin(CONUS_EXCL)]
 ss = gpd.read_file(os.path.join(PROC, 'substations_hv.gpkg'))

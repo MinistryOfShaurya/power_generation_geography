@@ -5,6 +5,8 @@ figures/interactive/capacity_added_sankey.html     : capacity added in each peri
 figures/interactive/host_counties_map.html         : county generation / own demand (2020), electricity spending and
                                                      low-income energy burden (2022), with a layer selector (static preview .png)
 The PNG previews need Playwright with Chromium; without it only the HTML files are written.
+Both pages are self-contained and work offline: the base geography of the county map (assets/topojson/usa_110m.json, from
+sane-topojson, MIT licence) is embedded in the page.
 """
 import os, sys, json, warnings
 import numpy as np, pandas as pd, geopandas as gpd
@@ -53,14 +55,16 @@ fig.update_layout(title=dict(text='Generating capacity added in each period, by 
 sankey = os.path.join(INTER, 'capacity_added_sankey.html'); fig.write_html(sankey, include_plotlyjs=True, full_html=True)
 
 # ======================= 2. county map: generation / own demand and household energy costs =======================
-co = gpd.read_file(os.path.join(PROC, 'counties_2020.gpkg')); co = co[~co.STUSPS.isin(['AK', 'HI', 'PR'])][['fips', 'NAME', 'STUSPS', 'geometry']]
+co = gpd.read_file(os.path.join(PROC, 'counties_2020.gpkg')); co = co[~co.STUSPS.isin(['AK', 'HI', 'PR', 'CT'])][['fips', 'NAME', 'STUSPS', 'geometry']]
+ct = gpd.read_file(os.path.join(PROC, 'ct_planning_regions_2023.gpkg')).rename(columns={'name': 'NAME'}).assign(STUSPS='CT').to_crs(co.crs)
+co = pd.concat([co, ct[['fips', 'NAME', 'STUSPS', 'geometry']]], ignore_index=True)   # Connecticut as planning regions (05c)
 co['geometry'] = co.geometry.simplify(2500); co = co.to_crs(4326)
 gj = json.loads(co[['fips', 'geometry']].to_json(drop_id=True))
 def rnd(c): return [rnd(v) for v in c] if isinstance(c[0], list) else [round(c[0], 3), round(c[1], 3)]
 for ft in gj['features']: ft['geometry']['coordinates'] = rnd(ft['geometry']['coordinates'])
 X = pd.read_csv(os.path.join(PROC, 'county_generation_vs_demand_2020.csv'), dtype={'fips': str}); X['fips'] = X.fips.str.zfill(5)
 X = co[['fips', 'NAME', 'STUSPS']].merge(X, on='fips', how='left')
-X['cls'] = pd.cut(X.ratio, [-0.01, 0.1, 0.5, 2, 10, np.inf], labels=False)
+X['cls'] = pd.cut(X.ratio, [-np.inf, 0.1, 0.5, 2, 10, np.inf], labels=False)   # net consumers in the lowest class
 CL = ['Under 0.1', '0.1–0.5', '0.5–2', '2–10', 'Over 10']; CC = ['#efe9e1', '#e3c9bf', '#d9798f', '#a83a5c', '#5c0f2a']
 hover = ('<b>%{customdata[0]}, %{customdata[1]}</b><br>Net generation 2020: %{customdata[2]:,.2f} TWh<br>Own demand: %{customdata[3]:,.0f} GWh'
          '<br>Generation ÷ demand: %{customdata[4]:,.2f}<br>Electricity spending: US$%{customdata[5]:,.0f} per household'
@@ -88,6 +92,9 @@ fig.update_layout(title=dict(text='Counties that host US generation: net generat
                   annotations=[dict(text='Sources: EIA-923 net generation (2020); county demand estimate (EIA SEDS, County Business Patterns); DOE LEAD 2022.',
                                     x=0, y=-0.05, xref='paper', yref='paper', showarrow=False, font=dict(size=11, color=GREY), xanchor='left')])
 hosts = os.path.join(INTER, 'host_counties_map.html'); fig.write_html(hosts, include_plotlyjs=True, full_html=True)
+# the base geography plotly would otherwise fetch from cdn.plot.ly is embedded, so the page also works offline
+topo = open(os.path.join(ROOT, 'assets', 'topojson', 'usa_110m.json')).read()
+h = open(hosts).read(); open(hosts, 'w').write(h.replace('<head>', '<head><script>window.PlotlyGeoAssets = {topojson: {"usa_110m": ' + topo + '}};</script>', 1))
 
 # ---- static previews of the two interactive pages ----
 try:

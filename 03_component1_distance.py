@@ -69,7 +69,7 @@ def summarize(sub, year, popyear, kind, fuel, weight='cap_mw'):
     d = sub.d_ua_km.values
     for k in (0, 10, 25, 50, 100):
         rec[f'share_ua_{k}km'] = np.average(d <= k, weights=w)
-    rec['d_ua_median'] = np.median(np.repeat(d, np.maximum(1, np.round(w).astype(int)))) if w.sum() < 5e6 else np.nan
+    rec['d_ua_median'] = wmedian(d, w)
     rows.append(rec)
 
 FUEL_GROUPS = {f: [f] for f in FUELS}
@@ -104,7 +104,7 @@ for y in YEARS:
         if len(s50):
             d, _ = nearest_km(tree(s50.lat.values, s50.lon.values), cp.LATITUDE.values, cp.LONGITUDE.values)
             rec['d_people_to_plant'] = np.average(d[:, 0], weights=P)
-            rec['d_people_to_plant_median'] = np.median(np.repeat(d[:, 0], np.round(P / 100).astype(int)))
+            rec['d_people_to_plant_median'] = wmedian(d[:, 0], P)
         if fg in ('all', 'fossil', 'vre_storage', 'all_ex_hydro') and s.cap.sum() > 2000:
             k = min(len(s), 400)
             dd, ii = nearest_km(tree(s.lat.values, s.lon.values), cp.LATITUDE.values, cp.LONGITUDE.values, k=k)

@@ -20,10 +20,17 @@ cen['fips'] = cen.STATEFP + cen.COUNTYFP
 ctr = cp.merge(cen[['fips', 'LATITUDE', 'LONGITUDE']], on='fips').query("state_fips not in [2, 15]").reset_index(drop=True)
 ct = tree(ctr.LATITUDE.values, ctr.LONGITUDE.values)
 ru = pd.read_csv(os.path.join(PROC, 'county_rucc.csv'), dtype={'fips': str, 'fips2020': str})
-RU = {}
+RU = {}; VC = ['rucc1993', 'rucc2003', 'rucc2013', 'rucc2023']
 for r in ru.itertuples():
     k = r.fips2020 if isinstance(r.fips2020, str) else r.fips
-    RU[k] = {c: ('metro' if pd.notna(getattr(r, c)) and int(getattr(r, c)) <= 3 else 'nonmetro' if pd.notna(getattr(r, c)) else None) for c in ['rucc1993', 'rucc2003', 'rucc2013', 'rucc2023']}
+    RU[k] = {c: ('metro' if pd.notna(getattr(r, c)) and int(getattr(r, c)) <= 3 else 'nonmetro' if pd.notna(getattr(r, c)) else None) for c in VC}
+    # a vintage with no code for this county (Connecticut's old counties in RUCC 2023, renamed or merged counties) takes the
+    # status from the nearest vintage that has one, so every host is compared with counties of its own status
+    st_ = [RU[k][c] for c in VC]
+    for i, c in enumerate(VC):
+        if st_[i] is None:
+            near = [st_[j] for j in sorted(range(4), key=lambda j: (abs(j - i), j)) if st_[j] is not None]
+            RU[k][c] = near[0] if near else None
 # host fips: nearest county centroid is not the host; recover host from SAIPE host income match is fragile -> use point-in-county from 13
 import geopandas as gpd
 cnt = gpd.read_file(os.path.join(PROC, 'counties_2020.gpkg')).to_crs(4326)
@@ -34,7 +41,9 @@ def ratio(r, lo, hi, same):
     tab = SAI[r.saipe_year]
     ind, dist = ct.query_radius(np.radians([[r.lat, r.lon]]), r=hi / R_EARTH, return_distance=True)
     ring = ctr.iloc[ind[0][dist[0] * R_EARTH >= lo]]
-    v = tab.reindex(ring.fips).mhi_2023usd.values; ok = np.isfinite(v)
+    v = tab.reindex(ring.fips).mhi_2023usd.values
+    sy = r.saipe_year; pc = 'pop1990' if sy < 1995 else 'pop2000' if sy < 2005 else 'pop2010' if sy < 2015 else 'pop2020'
+    ok = np.isfinite(v) & (ring[pc].fillna(0).values > 0)   # same ring rule as 13_extensions
     if same:
         rc = 'rucc1993' if r.saipe_year < 1998 else 'rucc2003' if r.saipe_year < 2008 else 'rucc2013' if r.saipe_year < 2018 else 'rucc2023'
         hm = RU.get(r.fips, {}).get(rc); ok &= np.array([RU.get(f, {}).get(rc) == hm for f in ring.fips], dtype=bool)

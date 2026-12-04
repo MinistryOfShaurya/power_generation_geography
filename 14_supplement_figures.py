@@ -96,7 +96,10 @@ cpg = gpd.GeoDataFrame(cp, geometry=gpd.points_from_xy(cp.LONGITUDE, cp.LATITUDE
 j = gpd.sjoin_nearest(cpg[['fips', 'geometry']], ua_s[['UACE', 'geometry']], distance_col='dkm').drop_duplicates('fips')
 cp['d_ua_km'] = cp.fips.map(j.set_index('fips').dkm / 1000)
 def wcdf(x, w):
-    o = np.argsort(x); x = np.asarray(x)[o]; w = np.asarray(w)[o]; return x, np.cumsum(w) / w.sum()
+    # counties with no population in a census year (not yet created) carry zero weight, as in the main analysis
+    x = np.asarray(x, float); w = np.nan_to_num(np.asarray(w, float)); m = np.isfinite(x)
+    o = np.argsort(x[m]); c = np.cumsum(w[m][o]) / w[m].sum()
+    assert abs(c[-1] - 1) < 1e-9; return x[m][o], c
 fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0), sharey=True)
 for ax, ex, ttl in [(axes[0], False, 'a  All capacity'), (axes[1], True, 'b  Excluding hydro')]:
     for y, ls in [(1970, '--'), (2025, '-')]:
@@ -107,7 +110,8 @@ for ax, ex, ttl in [(axes[0], False, 'a  All capacity'), (axes[1], True, 'b  Exc
     ax.set_xscale('symlog', linthresh=1); ax.set_xlim(0, 400); ax.set_xticks([0, 1, 5, 10, 25, 50, 100, 200, 400]); ax.set_xticklabels(['0', '1', '5', '10', '25', '50', '100', '200', '400'])
     ax.set_xlabel('Distance to nearest urban area ≥50k (km)'); ax.set_title(ttl, loc='left')
 axes[0].set_ylabel('Cumulative share'); axes[0].legend(fontsize=6.8, loc='lower right')
-fig.text(0.01, -0.03, 'Population 1970 and 2020 curves nearly coincide. Population at county population-weighted centroids (CenPop 2020); counties inside an urban area have distance 0.', fontsize=6, color='#555')
+fig.text(0.01, -0.03, 'The 1970 population lay slightly farther from urban areas than the 2020 population. Population at county population-weighted centroids (CenPop 2020); counties\n'
+         'inside an urban area have distance 0; the six counties created after 1970 carry no 1970 population.', fontsize=6, color='#555')
 fig.tight_layout(); save(fig, 'fig22_cdf_capacity_population')
 
 # ---- fig23 plants vs people (Shapley) ----
@@ -127,16 +131,18 @@ fig.tight_layout(); save(fig, 'fig23_plants_vs_people')
 I = pd.read_csv(os.path.join(OUT, 'c3_preopening_income.csv'))
 fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0))
 per = ['1990–2000', '2001–2010', '2011–2020', '2021–2025']
+LAB24 = {'wind': 'Wind', 'solar': 'Solar', 'gas': 'Gas (all, incl. peakers)'}   # 13_extensions groups peakers with gas
 for k, (fu, col) in enumerate([('wind', FUEL_COLOR['wind']), ('solar', FUEL_COLOR['solar']), ('gas', FUEL_COLOR['gas'])]):
     s = I[(I.fuel == fu) & (I.n_plants >= 15)].set_index('period').reindex(per)
     xx = np.arange(4) + (k - 1) * 0.22
-    axes[0].errorbar(xx, s.mean_income_ratio, yerr=[s.mean_income_ratio - s.lo, s.hi - s.mean_income_ratio], fmt='o', color=col, ms=4, capsize=2, lw=1, label=FUEL_LABEL[fu])
-    axes[1].errorbar(xx, s.mean_poverty_diff_pp, yerr=[s.mean_poverty_diff_pp - s.pov_lo, s.pov_hi - s.mean_poverty_diff_pp], fmt='o', color=col, ms=4, capsize=2, lw=1, label=FUEL_LABEL[fu])
+    axes[0].errorbar(xx, s.mean_income_ratio, yerr=[s.mean_income_ratio - s.lo, s.hi - s.mean_income_ratio], fmt='o', color=col, ms=4, capsize=2, lw=1, label=LAB24[fu])
+    axes[1].errorbar(xx, s.mean_poverty_diff_pp, yerr=[s.mean_poverty_diff_pp - s.pov_lo, s.pov_hi - s.mean_poverty_diff_pp], fmt='o', color=col, ms=4, capsize=2, lw=1, label=LAB24[fu])
 for ax in axes: ax.set_xticks(range(4)); ax.set_xticklabels(per, fontsize=7); ax.set_xlabel('Commissioning period')
-axes[0].axhline(1, color=GREY, lw=0.7); axes[0].set_ylabel('Host-county median income ÷ mean of\nsame-RUCC counties 50–150 km away')
+axes[0].axhline(1, color=GREY, lw=0.7); axes[0].set_ylabel('Host-county median income ÷ mean of\nsame-status counties 50–150 km away')
 axes[0].set_title('a  Income ratio before opening', loc='left')
 axes[1].axhline(0, color=GREY, lw=0.7); axes[1].set_ylabel('Host minus ring poverty rate (pp)'); axes[1].set_title('b  Poverty gap before opening', loc='left')
-fig.text(0.01, -0.04, 'SAIPE in the year before the first unit of that fuel opened (1989+); ring = counties 50–150 km from the plant with the same metro/non-metro RUCC class. 95% bootstrap CIs; periods with <15 plants omitted.', fontsize=6, color='#555', wrap=True)
+fig.text(0.01, -0.04, 'SAIPE in the year before the plant’s first unit opened (1989+; sites with a unit before 1990 excluded); ring = counties 50–150 km from the plant with the same metro/non-metro RUCC class.\n'
+         '95% bootstrap CIs; periods with <15 plants omitted.', fontsize=6, color='#555', wrap=True)
 h_, l_ = axes[0].get_legend_handles_labels(); fig.tight_layout(rect=(0, 0.08, 1, 1))
 fig.legend(h_, l_, loc='lower center', ncol=3, fontsize=8, bbox_to_anchor=(0.5, 0.0)); save(fig, 'fig24_preopening_income')
 
@@ -239,7 +245,7 @@ for ax, fu in zip(axes, ['wind', 'solar']):
     ax.set_title(f'{FUEL_LABEL[fu]} plants (n={len(s):,})', loc='left', fontsize=9)
 cb = fig.colorbar(sc, ax=axes, shrink=0.6, pad=0.01, ticks=[0.8, 0.9, 0.97, 1.03, 1.1, 1.25]); cb.ax.tick_params(labelsize=6); cb.set_label('Host ÷ nearby same-status counties\n(median income, year before opening)', fontsize=7)
 save(fig, 'S16_preopening_income_map', SUPP, 220)
-cap('S16_preopening_income_map', 'Wind and solar plants coloured by the ratio of host-county median household income to the mean of same-RUCC counties 50–150 km away, in the SAIPE year before the plant’s first unit of that fuel opened. Red: host poorer than comparable surroundings.')
+cap('S16_preopening_income_map', 'Wind and solar plants coloured by the ratio of host-county median household income to the mean of counties 50–150 km away with the same metropolitan or non-metropolitan status, in the SAIPE year before the plant’s first unit opened; sites with a unit before 1990 are excluded. Red: host poorer than comparable surroundings.')
 
 # ---- S17-S19 data-centre metro close-ups ----
 dc = pd.read_csv(os.path.join(OUT, 'c2_datacenter_features.csv'))

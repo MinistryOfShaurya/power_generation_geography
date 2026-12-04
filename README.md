@@ -105,7 +105,7 @@ bash run_all.sh
 
 This runs seven pipelines in order. Later steps read the outputs of earlier ones, so keep the order.
 
-**Expected run time:** about 15 minutes on a normal computer (Pipeline 7 takes about a minute and a half of that), plus the one-time downloads.
+**Expected run time:** about 20 minutes on a normal computer (Pipeline 7 takes about a minute and a half of that), plus the one-time downloads.
 
 **Checking your run against ours:** copy the shipped tables first, run, then compare:
 
@@ -115,7 +115,7 @@ bash run_all.sh
 python 06b_rerun_compare.py results_shipped
 ```
 
-In our test, starting from a fresh copy of this repository, every result table came out identical (largest difference 0).
+The script compares the list of files, the columns, the positions of missing values and every cell. It prints a table, writes `results/validation_rerun.csv`, and exits with status 1 if any table differs by more than the tolerance (relative 1e-9 by default; set it with `--rtol` and `--atol`). Two runs of the corrected pipeline gave identical tables.
 
 ### Pipeline 1: build the inputs
 
@@ -174,8 +174,6 @@ Cleans the raw files into `data_processed/`.
 |---|---|
 | `07_figures.py` | `figures/fig*.png` and `.pdf` |
 | `14_supplement_figures.py` | `figures/supp/` (map atlas) and the remaining paper figures |
-| `08a_concept_diagram.py` | `assets/concept.png` (the drawing at the top of this page; schematic, not to scale) |
-| `08b_interactive_figures.py` | `figures/interactive/` (Sankey diagram and county map as HTML, with PNG previews) |
 
 ### Pipeline 7: electricity demand and host counties
 
@@ -185,8 +183,17 @@ People are not the same as electricity demand, so this pipeline rebuilds county 
 |---|---|---|
 | `05a_demand_by_county.py` | County electricity demand by customer class, 1960–2024: each state's sales by class (EIA SEDS) shared to counties by population, industrial sales by manufacturing and mining employment (County Business Patterns). Checked against reported zone loads (PJM, MISO, CAISO, 2019–2023), against the change in PJM zone loads (2015–2023), and against each state's net interstate electricity flow | `data_processed/county_demand_1960_2024.parquet`, `validation_demand_zone_loads.csv`, `validation_demand_zone_trends.csv`, `validation_state_flows.csv` (and `_detail` files) |
 | `05b_demand_weighted_metrics.py` | Relative sprawl, people within 50 km and distance to the nearest plant ≥50 MW, with total, residential, commercial or industrial demand as the weight; the plants-versus-demand split | `c1_demand_weighted_metrics.csv`, `c1_demand_plants_vs_demand.csv` |
-| `05c_host_counties.py` | Concentration of capacity relative to demand, 1970–2025; 2020 county net generation ÷ own demand against household income, electricity spending and energy burden (DOE LEAD 2022), within state and metro status, eight specifications, by ratio band and by main fuel | `c3_capacity_concentration.csv`, `c3_host_county_profile_2020.csv`, `c3_host_costs_specifications.csv`, `c3_host_costs_by_export_ratio.csv`, `c3_host_costs_by_fuel.csv` |
+| `05c_host_counties.py` | Concentration of capacity relative to demand, 1970–2025; 2020 county net generation (signed, so pumped storage and station use count against it) ÷ own demand against household income, electricity spending and energy burden (DOE LEAD 2022), within state and metro status, eight specifications, by ratio band and by main fuel. Connecticut enters as the nine planning regions that LEAD 2022 and RUCC 2023 use, with its demand moved from the old counties by 2020 tract population | `c3_capacity_concentration.csv`, `c3_host_county_profile_2020.csv`, `c3_host_costs_specifications.csv`, `c3_host_costs_by_export_ratio.csv`, `c3_host_costs_by_fuel.csv` |
 | `05d_figures_demand_hosts.py` | Figures for this pipeline | `figures/fig27_distance_to_demand`, `figures/fig28_host_counties`, `figures/supp/S21_zone_trends_pjm.png` |
+
+### Front-page figures (run after Pipeline 7)
+
+| Script | Outputs |
+|---|---|
+| `08a_concept_diagram.py` | `assets/concept.png` (the drawing at the top of this page; schematic, not to scale) |
+| `08b_interactive_figures.py` | `figures/interactive/` (Sankey diagram and county map as HTML, with PNG previews) |
+
+The county map reads the county table written by `05c_host_counties.py`. Both HTML pages are self-contained and open offline.
 
 ### Where each figure and table in the paper comes from
 
@@ -255,8 +262,9 @@ All result files are in `results/`. `figures/supp/` also holds regional close-up
 ├── 01_*.py, 02*_*.py         # Pipeline 1: build the inputs
 ├── 03*_*.py, 04_*.py, 13*_*.py   # Pipelines 2–4: the analysis
 ├── 03b_*.py, 06*_*.py        # Pipeline 5: checks
-├── 07_figures.py, 14_*.py, 08*_*.py   # Pipeline 6: figures
+├── 07_figures.py, 14_*.py    # Pipeline 6: figures
 ├── 05*_*.py                  # Pipeline 7: electricity demand and host counties
+├── 08*_*.py                  # Front-page figures
 │
 ├── data_raw/                 # Source files, as downloaded (see Data sources)
 ├── data_processed/           # Built by Pipeline 1 (not stored in git)
@@ -268,6 +276,25 @@ All result files are in `results/`. `figures/supp/` also holds regional close-up
 ├── requirements.txt
 └── LICENSE
 ```
+
+## Corrections after an independent code validation (December 2026)
+
+An independent reviewer rebuilt every table and figure from the raw files and found twelve defects. All are fixed and the full pipeline was re-run; a second run of the corrected scripts reproduced all 39 result tables exactly.
+
+| Fix | Script | Effect on the results |
+|---|---|---|
+| The front-page figures now run after the county table they read | `run_all.sh` | none |
+| A site opens with its first unit at any date, so expansions of pre-1990 plants are no longer new sites in the income comparison | `13_extensions.py` | 360 sites dropped; wind samples 22 → 21 (1990–2000) and 172 → 168 (2021–2025); solar unchanged |
+| Every site with an operating reactor counts as a nuclear site | `04_component2_datacenters.py` | data-centre distance to nuclear (result files only) |
+| The ≥100 MW sensitivity variant sizes plants by their capacity in each year | `06_validation.py` | 1970 distance 19.4 → 19.3 km |
+| Connecticut enters the household analysis as its nine planning regions | `05c_host_counties.py` | 3,100 → 3,109 county units |
+| The re-run checker compares text, missing values and every file, and fails on a difference | `06b_rerun_compare.py` | none |
+| Counties created after 1970 carry zero 1970 population in Figure 4 | `14_supplement_figures.py` | the 1970 population curve is drawn |
+| The population share of the counties holding half of capacity includes the last county | `05c_host_counties.py` | at most 0.4 points |
+| The county map embeds its base geography | `08b_interactive_figures.py` | opens offline |
+| Generator IDs that differ only in leading zeros stay distinct | `01_build_plants.py` | none |
+| County net generation keeps negative plant balances (pumped storage, station use) | `05c_host_counties.py` | baseline spending difference $60 → $54 a year |
+| Weighted medians use exact weights | `03_component1_distance.py`, `common.py` | medians quoted in the paper unchanged |
 
 ## Data sources
 
@@ -292,7 +319,7 @@ All sources are public. Files were downloaded on 2–3 December 2026.
 | `census/CenPop20*_Mean_*.txt` | County and tract population centres, 2010 and 2020 | https://www2.census.gov/geo/docs/reference/cenpop2020/ |
 | `socio/popest/` | County population estimates 1970–2020 (intercensal) | https://www2.census.gov/programs-surveys/popest |
 | `socio/urban_areas/` | 2020 and 2010 Census urban areas and their population lists | https://www2.census.gov/geo/tiger/ |
-| `socio/tiger/` | County and state boundaries | https://www2.census.gov/geo/tiger/ |
+| `socio/tiger/` | County and state boundaries (2020), and the 2023 county file for Connecticut's nine planning regions (`cb_2023_us_county_500k.zip`, downloaded by `05c` if missing) | https://www2.census.gov/geo/tiger/ |
 | `socio/gazetteer/` | County and tract land areas | https://www2.census.gov/geo/docs/maps-data/data/gazetteer |
 | `socio/acs2023/` | American Community Survey 2019–2023 5-year tables | https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF |
 | `socio/saipe/` | County income and poverty, 1989–2023 | https://www2.census.gov/programs-surveys/saipe |
@@ -348,7 +375,7 @@ If the hosted links do not open, download the files from [`figures/interactive/`
 
 The code is released under the [MIT License](LICENSE).
 
-The data come from public sources, and their own terms apply. EIA, Census, USDA and USGS data are US government works. The OpenStreetMap extract and the IM3 atlas are under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/), and so is any data-centre layer built from them. Wikidata is CC0. SEDS and County Business Patterns are US government works. The zone-load files come from Feng and You's Data-Center-Equality repository under the MIT License (notice in `data_raw/zone_loads/LICENSE_Data-Center-Equality.txt`). The DOE LEAD data are under CC BY 4.0. The figure font, Source Sans 3, is under the SIL Open Font License (`assets/fonts/OFL.txt`).
+The data come from public sources, and their own terms apply. EIA, Census, USDA and USGS data are US government works. The OpenStreetMap extract and the IM3 atlas are under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/), and so is any data-centre layer built from them. Wikidata is CC0. SEDS and County Business Patterns are US government works. The zone-load files come from Feng and You's Data-Center-Equality repository under the MIT License (notice in `data_raw/zone_loads/LICENSE_Data-Center-Equality.txt`). The DOE LEAD data are under CC BY 4.0. The figure font, Source Sans 3, is under the SIL Open Font License (`assets/fonts/OFL.txt`). The base geography embedded in the county map (`assets/topojson/usa_110m.json`, from sane-topojson, built on Natural Earth) is under the MIT License (`assets/topojson/LICENSE_sane-topojson.txt`).
 
 
 ## Contact

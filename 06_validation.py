@@ -87,12 +87,11 @@ pl['d_ua10'] = pts.distance(ua10.to_crs(5070).geometry.union_all()).values / 100
 uaall = gpd.read_file(os.path.join(PROC, 'urban_areas_2020.gpkg')).to_crs(5070)
 pl['d_uaall'] = pts.distance(uaall.geometry.union_all()).values / 1000
 G = G.merge(pl[['plant_id', 'd_ua10', 'd_uaall']], on='plant_id')
-psize = G.groupby('plant_id').cap_mw.transform('sum')
 variants = {
     'baseline (all fuels, UA>=50k 2020, backfill on)': lambda d: d,
     'excluding hydro': lambda d: d[d.fuel != 'hydro'],
     'no backfilled units': lambda d: d[~d.backfilled],
-    'plants >=100 MW only': lambda d: d[psize.loc[d.index] >= 100],
+    'plants >=100 MW only': lambda d: d[d.groupby('plant_id').cap_mw.transform('sum') >= 100],   # plant size in that year
     'exclude county-centroid coordinates': lambda d: d[~d.coord_source.str.startswith('county', na=False)],
 }
 for y in YEARS:

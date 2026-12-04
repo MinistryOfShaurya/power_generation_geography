@@ -44,6 +44,18 @@ def norm_gen(g):
     g = re.sub(r'\.0$', '', g)
     return g.lstrip('0') or '0'
 
+def raw_gen(g):
+    return re.sub(r'\.0$', '', str(g).strip().upper())
+
+def keep_apart(o):
+    """IDs that differ only in leading zeros at the same plant and in the same file (e.g. 0001 and 001 at Equus
+    Freeport Power) are separate units: keep their original IDs so plant + generator ID stays unique."""
+    clash = o.duplicated(['plant_id', 'gen_id'], keep=False) & ~o.duplicated(['plant_id', 'gen_id_raw'], keep=False)
+    if clash.any():
+        print('generator IDs kept as written to avoid a clash:', o.loc[clash, ['plant_id', 'gen_id_raw']].values.tolist())
+        o.loc[clash, 'gen_id'] = o.loc[clash, 'gen_id_raw']
+    return o
+
 def read_860(path, sheet):
     return pd.read_excel(path, sheet_name=sheet, skiprows=1)
 
@@ -59,7 +71,7 @@ pr = pr[pd.to_numeric(pr['Plant Code'], errors='coerce').notna()]
 def modern(df, vintage):
     o = pd.DataFrame({
         'plant_id': pd.to_numeric(df['Plant Code']).astype(int),
-        'gen_id': df['Generator ID'].map(norm_gen),
+        'gen_id': df['Generator ID'].map(norm_gen), 'gen_id_raw': df['Generator ID'].map(raw_gen),
         'plant_name': df.get('Plant Name'), 'state': df.get('State'), 'county': df.get('County'),
         'technology': df.get('Technology'), 'prime_mover': df.get('Prime Mover'),
         'energy_source': df.get('Energy Source 1'),
@@ -74,7 +86,7 @@ def modern(df, vintage):
     o['source'] = f'EIA-860 {vintage}'
     return o
 
-g = pd.concat([modern(op, 2025), modern(rt, 2025), modern(pr, 2025)], ignore_index=True)
+g = keep_apart(pd.concat([modern(op, 2025), modern(rt, 2025), modern(pr, 2025)], ignore_index=True))
 keys = set(zip(g.plant_id, g.gen_id))
 
 # older retired sheets
@@ -84,7 +96,7 @@ for y in [2024, 2022, 2019, 2016, 2013]:
     r = read_860(fs[0], 'Retired and Canceled')
     r = r[pd.to_numeric(r['Plant Code'], errors='coerce').notna()]
     r['status_class'] = np.where(r['Status'].astype(str).str.upper().str.startswith('RE', na=False), 'retired', 'canceled')
-    m = modern(r, y)
+    m = keep_apart(modern(r, y))
     m = m[[k not in keys for k in zip(m.plant_id, m.gen_id)]]
     keys |= set(zip(m.plant_id, m.gen_id)); g = pd.concat([g, m], ignore_index=True)
     print(f'added {len(m)} units from EIA-860 {y} retired sheet')
@@ -276,7 +288,8 @@ g.loc[g.retire_year_imputed, 'retire_year'] = first_obs[g.retire_year_imputed].c
 print('retired units with imputed (upper-bound) retirement year:', int(g.retire_year_imputed.sum()), 'GW', g.loc[g.retire_year_imputed, 'cap_mw'].sum() / 1000)
 g = g.drop(columns=[c for c in ['p_state', 'p_county', 'p_name', 'h_county', 'h_state', 'h_name', 'cvint'] if c in g])
 g = g[~g.state.isin(['PR'])]
-for c in ['gen_id', 'plant_name', 'state', 'county', 'technology', 'prime_mover', 'energy_source', 'status', 'source', 'coord_source']:
+g['gen_id_raw'] = g['gen_id_raw'].fillna(g['gen_id'])   # 1990s backfill units: IDs as normalised
+for c in ['gen_id', 'gen_id_raw', 'plant_name', 'state', 'county', 'technology', 'prime_mover', 'energy_source', 'status', 'source', 'coord_source']:
     g[c] = g[c].astype(str)
 g.to_parquet(os.path.join(OUT, 'generators.parquet'), index=False)
 g.to_csv(os.path.join(OUT, 'generators.csv'), index=False)

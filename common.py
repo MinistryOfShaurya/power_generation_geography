@@ -39,6 +39,13 @@ def operating(g, year):
     live = g.status_class.isin(['operable', 'retired']) & (oy <= year) & (ry.isna() | (ry > year))
     return g[live]
 
+def wmedian(x, w):
+    """Weighted median: the smallest value at which the cumulative weight reaches half the total (exact weights)."""
+    x = np.asarray(x, float); w = np.asarray(w, float); m = np.isfinite(x) & (w > 0)
+    if not m.any(): return np.nan
+    o = np.argsort(x[m], kind='stable'); c = np.cumsum(w[m][o])
+    return x[m][o][np.searchsorted(c, 0.5 * c[-1])]
+
 def wmean_ci(x, w, groups=None, n_boot=500, seed=1):
     """Weighted mean with percentile bootstrap CI, resampling clusters (plants) if groups given."""
     x = np.asarray(x, float); w = np.asarray(w, float); m = np.isfinite(x) & (w > 0)

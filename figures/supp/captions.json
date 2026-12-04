@@ -61,7 +61,7 @@
  },
  {
   "file": "S16_preopening_income_map.png",
-  "cap": "Wind and solar plants coloured by the ratio of host-county median household income to the mean of same-RUCC counties 50\u2013150 km away, in the SAIPE year before the plant\u2019s first unit of that fuel opened. Red: host poorer than comparable surroundings."
+  "cap": "Wind and solar plants coloured by the ratio of host-county median household income to the mean of counties 50\u2013150 km away with the same metropolitan or non-metropolitan status, in the SAIPE year before the plant\u2019s first unit opened; sites with a unit before 1990 are excluded. Red: host poorer than comparable surroundings."
  },
  {
   "file": "S17_dc_NorthernVirginia.png",
