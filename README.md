@@ -318,7 +318,7 @@ All result files are in `results/`. `figures/supp/` also holds regional close-up
 
 ## Data sources
 
-All sources are public. Files were downloaded on 2–4 December 2026.
+All sources are public. Files were downloaded again on 15-16 November 2026.
 
 ### Power plants: `data_raw/eia860_2025/`, `eia860_hist/`, `eia860a/`, `eia860b/`, `eia923/`, `eia860m/`, `mer_t0707a.csv`, `mer_t0702a.csv`
 
