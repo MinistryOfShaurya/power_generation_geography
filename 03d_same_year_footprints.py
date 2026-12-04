@@ -12,7 +12,8 @@ The main series measures every fleet against the 2020 urban areas. Here the foot
       large-city variant.
 For each year the capacity-weighted mean distance is reported against every footprint, by fuel group, with the
 fuel-mix / within-fuel split of the change.
-Outputs: results/c1_same_year_footprints.csv, c1_same_year_decomposition.csv, c1_footprint_calibration.csv;
+Outputs: results/c1_same_year_footprints.csv, c1_same_year_decomposition.csv, c1_footprint_calibration.csv,
+         c1_footprint_calibration_by_year.csv (the rule refitted to the urbanized areas of 1990, 2000 and 2010);
          data_processed/plant_footprint_distances.parquet
 Needs data_raw/hisdac/BUA/BUA_<year>.tif and data_raw/socio/urban_areas/ua99_d90_shp.zip, ua99_d00_shp.zip."""
 import os, sys, zipfile, tempfile
@@ -89,6 +90,21 @@ for y in HY:
     fp5 = footprint(f, 0.5, A); r, c = np.nonzero(fp5); x, yy = rasterio.transform.xy(tr, r, c, offset='center')
     pl[f'd_built5_{y}'] = np.maximum(cKDTree(np.c_[x, yy]).query(np.c_[px, py_])[0] - 500.0, 0) / 1000.0
     print(f'built-up footprint {y}: {area[y]:,} km2 in {npatch[y]} patches (T = 0.5: {int(fp5.sum()):,} km2)')
+# calibration repeated for each census with urbanized-area polygons: the rule that fits that census best, and the distance under it
+calY = []
+for y, u in [(1990, ua90), (2000, ua00), (2010, ua10)]:
+    f, tr = (f10, tr1) if y == 2010 else built_share(y)
+    tgt = features.rasterize([(geom, 1) for geom in u.to_crs(5070).geometry if geom is not None and not geom.is_empty], out_shape=f.shape, transform=tr, fill=0, dtype='uint8').astype(bool)
+    bestf = None
+    for T_ in (0.2, 0.3, 0.4, 0.5, 0.6, 0.7):
+        for A_ in (25, 50, 100, 200):
+            fp = footprint(f, T_, A_); tp = (fp & tgt).sum(); f1 = 2 * tp / (fp.sum() + tgt.sum())
+            calY.append(dict(year=y, T=T_, A_km2=A_, footprint_km2=int(fp.sum()), census_ua_km2=int(tgt.sum()), precision=tp / fp.sum(), recall=tp / tgt.sum(), f1=f1))
+            if bestf is None or f1 > bestf[0]: bestf = (f1, T_, A_, fp)
+    r, c = np.nonzero(bestf[3]); x, yy = rasterio.transform.xy(tr, r, c, offset='center')
+    pl[f'd_builtcal_{y}'] = np.maximum(cKDTree(np.c_[x, yy]).query(np.c_[px, py_])[0] - 500.0, 0) / 1000.0
+    print(f'{y}: best rule T = {bestf[1]}, A = {bestf[2]} km2, F1 = {bestf[0]:.3f}, footprint {int(bestf[3].sum()):,} km2 against {int(tgt.sum()):,} km2 of urbanized areas')
+calY = pd.DataFrame(calY); calY['best'] = calY.f1 == calY.groupby('year').f1.transform('max'); calY.to_csv(os.path.join(OUT, 'c1_footprint_calibration_by_year.csv'), index=False)
 # centres and large cities of the fixed 2020 map
 u20 = ua20.to_crs(5070)
 pl['d_centre_2020'] = cKDTree(np.c_[u20.geometry.centroid.x, u20.geometry.centroid.y]).query(np.c_[px, py_])[0] / 1000.0
@@ -111,18 +127,20 @@ for y in YEARS:
             'centres of the fixed 2020 urban areas': 'd_centre_2020', 'centres of the built-up patches of the same year (HISDAC-US)': f'd_builtcentre_{built_year(y)}',
             'fixed 2020 urban areas of at least 1 million people': 'd_ua1m_km'}
     if y >= 1990: cols['Census urbanized areas of the same census'] = f'd_census_{census_year(y)}'
+    if y in (1990, 2000, 2010): cols['built-up footprint of the same year, rule fitted to that census (HISDAC-US)'] = f'd_builtcal_{y}'
+    if y >= 1990: cols['Census urbanized areas fixed at 2010'] = 'd_census_2010'
     for name, col in cols.items():
         for grp, fl in GROUPS:
             s = st[st.fuel.isin(fl)]; w = s.cap_mw
-            rows.append(dict(year=y, footprint=name, footprint_year=(2020 if '2020' in name else 2010 if 'fixed at 2010' in name else built_year(y) if 'HISDAC' in name else census_year(y)),
+            rows.append(dict(year=y, footprint=name, footprint_year=(2020 if '2020' in name else 2010 if 'fixed at 2010' in name else y if 'fitted' in name else built_year(y) if 'HISDAC' in name else census_year(y)),
                              group=grp, gw=w.sum() / 1000, mean_km=np.average(s[col], weights=w), median_km=wmedian(s[col], w),
                              share_within_25km=np.average(s[col] <= 25, weights=w), share_inside=np.average(s[col] <= 0, weights=w)))
         tot = st.cap_mw.sum()
         for f in FU:
             s = st[st.fuel == f]
             if len(s): Fy.append(dict(year=y, footprint=name, fuel=f, share=s.cap_mw.sum() / tot, d=np.average(s[col], weights=s.cap_mw)))
-S = pd.DataFrame(rows); S['urban_area_km2'] = S.footprint_year.map(area).where(S.footprint.str.contains('HISDAC') & ~S.footprint.str.contains('T = 0.5'))
-S['urban_patches'] = S.footprint_year.map(npatch).where(S.footprint.str.contains('HISDAC') & ~S.footprint.str.contains('T = 0.5'))
+S = pd.DataFrame(rows); S['urban_area_km2'] = S.footprint_year.map(area).where(S.footprint.str.contains('HISDAC') & ~S.footprint.str.contains('T = 0.5|fitted'))
+S['urban_patches'] = S.footprint_year.map(npatch).where(S.footprint.str.contains('HISDAC') & ~S.footprint.str.contains('T = 0.5|fitted'))
 S.to_csv(os.path.join(OUT, 'c1_same_year_footprints.csv'), index=False)
 Fy = pd.DataFrame(Fy)
 

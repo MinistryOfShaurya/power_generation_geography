@@ -15,7 +15,9 @@ B = 2000
 g = pd.read_parquet(os.path.join(PROC, 'generators.parquet'))
 g = g[g.lat.notna() & g.cap_mw.gt(0) & ~g.state.isin(['AK', 'HI'])]
 pl = pd.read_parquet(os.path.join(PROC, 'plant_geometry_metrics.parquet'))
-fp = pd.read_parquet(os.path.join(PROC, 'plant_footprint_distances.parquet')).drop(columns=['lat', 'lon', 'd_ua_km'])
+FPF = os.path.join(PROC, 'plant_footprint_distances.parquet'); HAVE_FP = os.path.exists(FPF)       # written by 03d, which needs the HISDAC-US rasters
+if not HAVE_FP: print('03d has not run (HISDAC-US rasters missing): intervals for the same-year urban land are left out')
+fp = pd.read_parquet(FPF).drop(columns=['lat', 'lon', 'd_ua_km']) if HAVE_FP else pl[['plant_id']]
 U = pd.read_parquet(os.path.join(PROC, 'unit_output_estimates.parquet'))[['unit_id', 'year', 'gen_state']]
 G = g.merge(pl, on='plant_id', suffixes=('', '_p')).merge(fp, on='plant_id')
 pid = np.sort(G.plant_id.unique()); n = len(pid); pos = pd.Series(np.arange(n), index=pid)
@@ -26,6 +28,7 @@ def popy(y): return min(max(1950, (y // 10) * 10), 2020)
 def builty(y): return min((y // 10) * 10 if y < 2015 else 2015, 2015)
 METRICS = {'distance to 2020 urban areas, km': lambda y: 'd_ua_km', 'distance to same-year built-up urban land, km': lambda y: f'd_built_{builty(y)}',
            'share of US population within 50 km, %': lambda y: f'pop50_{popy(y)}'}
+if not HAVE_FP: METRICS.pop('distance to same-year built-up urban land, km')
 GROUPS = {'all': FUELS, 'all_ex_hydro': [f for f in FUELS if f != 'hydro'], 'fossil': ['coal', 'gas', 'gas_peaker', 'oil']}
 WEIGHTS = {'capacity': 'cap_mw', 'output (state-fuel-year capacity factor)': 'gen_state'}
 

@@ -370,9 +370,14 @@ ax.set_title("a  To today's urban areas", loc='left', fontsize=8); ax.set_ylabel
 ax = axes[1]
 for grp, cc, lb in GRP:
     q = SY[(SY.footprint == 'built-up footprint of the same year (HISDAC-US)') & (SY.group == grp)]; line50(ax, q.year, q.mean_km, cc, lb, ms=2.5, lw=1.3)
+    q = q[q.year >= 2020]; ax.plot(q.year, q.mean_km, ls='', marker='o', ms=3.4, mfc='white', mec=cc, mew=0.9)      # measured against the 2015 land: urban growth after 2015 is not observed
+q = SY[(SY.footprint.str.contains('wider definition')) & (SY.group == 'all')]
+ax.plot(q.year, q.mean_km, lw=0.7, color=INK, alpha=0.45, label='All, wider rule for urban land')
 q = SY[(SY.footprint == 'Census urbanized areas of the same census') & (SY.group == 'all')]
 ax.plot(q.year, q.mean_km, ls='--', lw=1.0, color=INK, marker='s', ms=3, mfc='white', label='All, Census urbanized\nareas of that census')
 ax.set_title("b  To each year's own urban land", loc='left', fontsize=8)
+ax.annotate('2020, 2025:\nland of 2015', xy=(2022, float(SY[(SY.footprint == 'built-up footprint of the same year (HISDAC-US)') & (SY.group == 'all') & (SY.year == 2025)].mean_km.iloc[0])),
+            xytext=(1996, 6), fontsize=6, color='#555555', arrowprops=dict(arrowstyle='-', lw=0.5, color='#888888'))
 ax = axes[2]
 for grp, cc, lb in GRP:
     q = Hh[Hh.group == grp]; line50(ax, q.year, q.d_dense_same_year, cc, lb, ms=2.5, lw=1.3)
@@ -384,21 +389,26 @@ save(fig, 'fig20_historical_geography')
 # ---------- Fig 29 (paper Figure 11): electricity produced, and how far it must travel ----------
 GS = pd.read_csv(os.path.join(OUT, 'c1_generation_weighted_series.csv')); GS = GS[GS.group == 'all']
 SD = pd.read_csv(os.path.join(OUT, 'c1_supply_demand_distance.csv')); SD = SD[SD.partition == 'interconnection']
-SR = pd.read_csv(os.path.join(OUT, 'c1_supply_demand_by_region.csv')); SR = SR[(SR.partition == 'interconnection') & SR.weight.str.startswith('generation (state')]
+SR0 = pd.read_csv(os.path.join(OUT, 'c1_supply_demand_by_region.csv')); SR0 = SR0[SR0.partition == 'interconnection']
+SR = SR0[SR0.weight.str.startswith('generation (state')]; SRr = SR0[SR0.weight.str.contains('EIA-923')]
 WL = [('capacity', INK, '-', 'o', 'Capacity (MW)'), ('generation (state-fuel-year capacity factor)', '#2f6fa7', '-', 'o', 'Electricity produced, estimated'),
       ('generation (EIA-923 plant output)', '#c0782b', '--', 's', 'Electricity produced, plant reports')]
 fig, axes = plt.subplots(1, 3, figsize=(7.2, 3.1))
-for ax, D_, col, t, yl in [(axes[0], GS, 'd_ua', "a  Distance to today's urban areas", 'Weighted mean (km)'), (axes[1], SD, 'mean_km', 'b  Least distance from plant to demand', 'MWh-km per MWh (km)')]:
+for ax, D_, col, t, yl in [(axes[0], GS, 'd_ua', "a  Distance to today's urban areas", 'Weighted mean (km)'), (axes[1], SD, 'mean_km', 'b  Least distance from plant to demand', 'Least mean distance (km)')]:
     for wn, c, ls, mk, lb in WL:
         q = D_[D_.weight == wn].sort_values('year')
         if wn.startswith('generation (state') and col == 'd_ua':      # 1950 from the national factors (state data start in 1960)
             q = pd.concat([D_[(D_.weight == 'generation (fuel-year capacity factor)') & (D_.year == 1950)], q])
         ax.plot(q.year, q[col], color=c, ls=ls, marker=mk, ms=2.8, lw=1.4, label=lb, mfc='white' if mk == 's' else c)
     ax.set_title(t, loc='left', fontsize=8); ax.set_ylabel(yl); ax.set_ylim(0, None)
+HA = pd.read_csv(os.path.join(OUT, 'c1_haul_averaged_factors.csv')); HA = HA[HA.factors.str.contains('averaged')]
+q = HA[HA.region == 'United States'].sort_values('year'); axes[1].plot(q.year, q.mean_km, color='#2f6fa7', lw=0.8, ls=':')          # capacity factors averaged over five years
 ax = axes[2]
 for r_, c in [('Eastern', INK), ('Western', MAROON), ('ERCOT', '#3f9e8c')]:
     q = SR[SR.region == r_].sort_values('year'); ax.plot(q.year, q.mean_km, color=c, marker='o', ms=2.8, lw=1.4, label=r_)
-ax.set_title('c  By interconnection (electricity produced)', loc='left', fontsize=8); ax.set_ylim(0, None); ax.set_ylabel('MWh-km per MWh (km)'); ax.legend(fontsize=6.5, loc='lower right', ncol=3, columnspacing=1.0, handlelength=1.4)
+    q = SRr[SRr.region == r_].sort_values('year'); ax.plot(q.year, q.mean_km, color=c, ls='--', marker='s', ms=2.4, lw=1.0, mfc='white')          # plant reports, 2005-2025
+    q = HA[HA.region == r_].sort_values('year'); ax.plot(q.year, q.mean_km, color=c, lw=0.8, ls=':')                                            # averaged capacity factors
+ax.set_title('c  By interconnection (electricity produced)', loc='left', fontsize=8); ax.set_ylim(0, None); ax.set_ylabel('Least mean distance (km)'); ax.legend(fontsize=6.5, loc='lower right', ncol=3, columnspacing=1.0, handlelength=1.4)
 h_, l_ = axes[0].get_legend_handles_labels(); fig.tight_layout(rect=(0, 0.08, 1, 1)); fig.legend(h_, l_, loc='lower center', ncol=3, fontsize=7, bbox_to_anchor=(0.5, 0.0))
 save(fig, 'fig29_supply_demand_separation')
 

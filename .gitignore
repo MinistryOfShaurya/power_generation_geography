@@ -10,5 +10,5 @@ data_raw/socio/acs2023/acsdt5y2023-b17001.dat
 data_raw/hifld/transmission_lines.geojson
 # DOE LEAD 2022 county files (about 780 MB); 05c_host_counties.py downloads them on the first run
 data_raw/lead/
-# HISDAC-US built-up rasters (about 48 MB); see the data sources table in the README for the download
+# HISDAC-US built-up rasters (the eight layers used take about 48 MB; the download is about 130 MB); see the data sources table in the README for the download
 data_raw/hisdac/

@@ -19,7 +19,9 @@ sys.path.insert(0, os.path.dirname(__file__)); from common import *
 g0 = pd.read_parquet(os.path.join(PROC, 'generators.parquet')); g0 = g0[g0.cap_mw.gt(0)]
 g = g0[g0.lat.notna() & ~g0.state.isin(['AK', 'HI'])]
 pl = pd.read_parquet(os.path.join(PROC, 'plant_geometry_metrics.parquet'))
-fp = pd.read_parquet(os.path.join(PROC, 'plant_footprint_distances.parquet')).drop(columns=['lat', 'lon', 'd_ua_km'])
+FPF = os.path.join(PROC, 'plant_footprint_distances.parquet'); HAVE_FP = os.path.exists(FPF)       # written by 03d, which needs the HISDAC-US rasters
+if not HAVE_FP: print('03d has not run (HISDAC-US rasters missing): the same-year urban land columns are left empty; every other output is complete')
+fp = pd.read_parquet(FPF).drop(columns=['lat', 'lon', 'd_ua_km']) if HAVE_FP else pl[['plant_id']].assign(d_built_none=np.nan)
 G = g.merge(pl, on='plant_id', suffixes=('', '_p')).merge(fp, on='plant_id')
 gen = pd.read_csv(os.path.join(PROC, 'plant_generation.csv'))
 
@@ -80,7 +82,7 @@ U.to_parquet(os.path.join(PROC, 'unit_output_estimates.parquet'), index=False)
 print(U.groupby('year')[['gen', 'gen_state']].sum().div(1e6).round(0).T.to_string())
 
 def popy(y): return min(max(1950, (y // 10) * 10), 2020)
-def cols(y): return {'d_ua': 'd_ua_km', 'd_built_same_year': f'd_built_{min((y // 10) * 10 if y < 2015 else 2015, 2015)}', 'pop50': f'pop50_{popy(y)}'}
+def cols(y): return {'d_ua': 'd_ua_km', 'd_built_same_year': f'd_built_{min((y // 10) * 10 if y < 2015 else 2015, 2015)}' if HAVE_FP else 'd_built_none', 'pop50': f'pop50_{popy(y)}'}
 GROUPS = [('all', FUELS), ('all_ex_hydro', [f for f in FUELS if f != 'hydro']), ('fossil', ['coal', 'gas', 'gas_peaker', 'oil'])]
 rows, Fy = [], []
 for y in BY:

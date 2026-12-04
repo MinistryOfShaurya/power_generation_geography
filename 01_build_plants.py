@@ -188,10 +188,10 @@ print('existing capacity by file, GW:', L.groupby('year').cap_mw.sum().div(1000)
 # ---------- 5. one row per plant code + generator ID ----------
 key = ['plant_id', 'gen_id']
 last = lambda s: s.dropna().iloc[-1] if s.notna().any() else np.nan
-Ls = L.sort_values('year')
+Ls = L.sort_values('year', kind='stable')
 K = Ls.groupby(key).agg(first_live=('year', 'min'), last_live=('year', 'max'), n_live=('year', 'size'), cap=('cap_mw', last), oy=('open_year', last),
                         oy_min=('open_year', 'min'), fam=('fam', 'last'), state=('state', last), county=('county', last), name=('name', last))
-Rs = Rr.sort_values(['rank', 'year'])
+Rs = Rr.sort_values(['rank', 'year'], kind='stable')
 KR = Rs.groupby(key).agg(ret_year=('ret_year', last), ret_src=('src', 'last'), ret_rank=('rank', 'max'), ret_first=('year', 'min'), r_cap=('cap_mw', last),
                          r_oy=('open_year', last), r_fam=('fam', 'last'), r_state=('state', last), r_county=('county', last), r_name=('name', last))
 K = K.join(KR, how='outer')
@@ -199,7 +199,7 @@ K['has_live'] = K.first_live.notna(); K['has_ret'] = K.ret_src.notna()
 for c in ['cap', 'oy', 'fam', 'state', 'county', 'name']: K[c] = K[c].where(K[c].notna(), K['r_' + c])
 K = K.reset_index()
 # the state and county of a plant, from any record of it
-pst = O.dropna(subset=['state']).sort_values('year').groupby('plant_id').state.last()
+pst = O.dropna(subset=['state']).sort_values('year', kind='stable').groupby('plant_id').state.last()
 for f, pc, sc in [('a1990/PLANTY90.xls', 'Plant Code', 'Plant State'), ('a1997/PLANTY97.xls', 'PLNTCODE', 'PLANTSTATE')]:
     d = pd.read_excel(os.path.join(RAW, 'eia860a', f)); d = d[num(d[pc]).notna()]
     s = pd.Series(d[sc].values, index=d[pc].astype(int)); pst = pst.combine_first(s[~s.index.duplicated()])
@@ -230,15 +230,18 @@ P = P[((P.dyr <= 1) & (P.dcap <= 0.15)) | (P.same_digits & (((P.dyr <= 3) | P.dy
 P = P[~((P.last_live_b > P.ret_y) | (P.last_live > P.ret_y_b) | ((P.ret_y - P.ret_y_b).abs() > 1))]     # listed after the other was retired
 P = P[~(P.first_live.isna() & P.first_live_b.isna() & (P.ret_y.isna() | P.ret_y_b.isna()))]
 gap = np.minimum((P.first_live - P.last_live_b).abs(), (P.first_live_b - P.last_live).abs()).fillna(5)
-P = P.assign(score=P.dcap + 0.1 * P.dyr.fillna(1) + 0.002 * gap).sort_values(['same_digits', 'score'], ascending=[False, True])
+P = P.assign(score=P.dcap + 0.1 * P.dyr.fillna(1) + 0.002 * gap).sort_values(['same_digits', 'score', 'plant_id', 'gen_id', 'gen_id_b'], ascending=[False, True, True, True, True], kind='stable')   # ties broken by plant and generator, so the result does not depend on the machine
 chain_years = {}
-links1 = []
+links1 = []; branch1 = []          # branch1: which part of the rule each join satisfied
 for r in P.itertuples():
     a = (r.plant_id, r.gen_id); b_ = (r.plant_id, r.gen_id_b); ra, rb = find(a), find(b_)
     if ra == rb: continue
     ya = chain_years.get(ra, yrs.get(a, frozenset())); yb = chain_years.get(rb, yrs.get(b_, frozenset()))
     if ya & yb: continue                      # both listed in one file: two units
     union(a, b_); chain_years[find(a)] = ya | yb; links1.append((a, b_, r.last_live, min(r.cap, r.cap_b)))
+    branch1.append('same opening year (within 1) and capacity (within 15%)' if (r.dyr <= 1 and r.dcap <= 0.15) else
+                   'same unit number, opening years within 3 or one missing, capacity within 25%' if ((r.dyr <= 3 or r.dyr != r.dyr) and r.dcap <= 0.25) else
+                   'same unit number, nameplates within 2%, any opening year')
 print(f'(1) same plant, another generator ID: {len(links1)} joins, {sum(l[3] for l in links1) / 1000:.1f} GW')
 
 # (2) new plant code. A unit that leaves the files with no retirement record may continue under a plant code that first
@@ -259,7 +262,7 @@ def plant_code_links(A2):
     P = P[(P.plant_id != P.plant_id_b) & (P.first_live > P.last_live) & (P.oy_b <= P.last_live) & (P.fam == P.fam_b)
           & ((P.ck == P.ck_b) | (P.ck == '') | (P.ck_b == ''))]
     P['dcap'] = (P.cap - P.cap_b).abs() / np.maximum(P.cap, P.cap_b).clip(lower=1); P['dyr'] = (P.oy - P.oy_b).abs()
-    P = P[(P.dyr <= 1) & (P.dcap <= 0.15)].assign(score=lambda d: d.dcap + 0.1 * d.dyr).sort_values('score')
+    P = P[(P.dyr <= 1) & (P.dcap <= 0.15)].assign(score=lambda d: d.dcap + 0.1 * d.dyr).sort_values(['score', 'plant_id', 'gen_id', 'plant_id_b', 'gen_id_b'], kind='stable')
     capA = A2.groupby(['plant_id', 'last_live']).cap.sum()
     pairs = []
     for (pa, pb), grp in P.groupby(['plant_id', 'plant_id_b']):
@@ -313,7 +316,7 @@ K['root'] = [find(k) for k in zip(K.plant_id, K.gen_id)]
 K['unit_id'] = K.groupby('root', sort=False).ngroup()
 uid = dict(zip(zip(K.plant_id, K.gen_id), K.unit_id))
 O['unit_id'] = [uid[k] for k in zip(O.plant_id, O.gen_id)]
-L = O[O.kind == 'live'].sort_values('year'); Rr = O[O.kind == 'ret'].sort_values(['rank', 'year'])
+L = O[O.kind == 'live'].sort_values('year', kind='stable'); Rr = O[O.kind == 'ret'].sort_values(['rank', 'year'], kind='stable')
 allrec = pd.concat([Rr.assign(o=0), L.assign(o=1)]).sort_values(['unit_id', 'o', 'year'], kind='stable')   # latest operating record last; retirement records first
 U = allrec.groupby('unit_id').agg(plant_id=('plant_id', 'last'), gen_id=('gen_id', 'last'), gen_id_raw=('gen_id_raw', 'last'), plant_name=('name', last),
                                   state=('state', last), county=('county', last), technology=('tech', last), prime_mover=('pm', 'last'),
@@ -378,9 +381,9 @@ for sh in ['Retired', 'Operating']:   # EIA-860M carries coordinates for plants 
     d = d[num(d['Plant ID']).notna()]
     coords.append(pd.DataFrame({'plant_id': d['Plant ID'].astype(int), 'lat': num(d['Latitude']), 'lon': num(d['Longitude']), 'p_state': d['Plant State'],
                                 'p_county': d['County'], 'p_name': d['Plant Name'], 'cvint': 2000, 'csrc': 'EIA-860M inventory'}))
-C = pd.concat(coords).dropna(subset=['lat', 'lon']).sort_values('cvint', ascending=False).drop_duplicates('plant_id')
+C = pd.concat(coords).dropna(subset=['lat', 'lon']).sort_values('cvint', ascending=False, kind='stable').drop_duplicates('plant_id')
 # county and state of plants that are in no file with coordinates
-hp = [O.dropna(subset=['county']).sort_values('year').drop_duplicates('plant_id', keep='last')[['plant_id', 'county', 'state', 'name']]
+hp = [O.dropna(subset=['county']).sort_values('year', kind='stable').drop_duplicates('plant_id', keep='last')[['plant_id', 'county', 'state', 'name']]
       .rename(columns={'county': 'h_county', 'state': 'h_state', 'name': 'h_name'})]
 for y, f, cols in [(1997, 'a1997/PLANTY97.xls', ('PLNTCODE', 'COUNTYNAME', 'PLANTSTATE', 'PLNTNAME')),
                    (1990, 'a1990/PLANTY90.xls', ('Plant Code', 'County Name', 'Plant State', 'Plant Name')),
@@ -451,6 +454,7 @@ rows = [('Units in the fleet table', len(F), F.cap_mw.sum()), ('  operating at t
         ('  retired', int(rr.sum()), F[rr].cap_mw.sum())]
 for b_, s in F[rr].groupby('retire_basis'): rows.append((f'    retirement year: {b_}', len(s), s.cap_mw.sum()))
 rows += [('Records joined across a change of generator ID (same plant)', len(links1), sum(l[3] for l in links1)),
+         *[(f'    of which: {k}', sum(1 for x in branch1 if x == k), sum(l[3] for l, x in zip(links1, branch1) if x == k)) for k in dict.fromkeys(sorted(branch1))],
          ('Units joined across a change of plant code', len(links2), sum(l[3] for l in links2)),
          ('Units whose fuel class changed between files', int((F.fuel != F.fuel_first).sum()), F[F.fuel != F.fuel_first].cap_mw.sum()),
          ('Units recovered from files before 2013 only (backfilled)', int(F.backfilled.sum()), F[F.backfilled].cap_mw.sum()),

@@ -143,6 +143,20 @@ for y in sorted(S.year.unique()):
                                      raw_ratio_to_others=np.average(q.mhi[q.h == 1], weights=w[q.h == 1]) / np.average(q.mhi[q.h == 0], weights=w[q.h == 0]) if out == 'lmhi' else np.nan))
 pd.DataFrame(rows).to_csv(os.path.join(OUT, 'c3_host_income_by_year.csv'), index=False)
 
+# The one contrast named in advance: for the hosts of 2020, held fixed, did income change differently between the first and
+# the last year of the income series (1989 and 2023) than in other counties of the same state and metro status?
+y0, y1 = int(S.year.min()), int(S.year.max()); a = S[S.year == y0].set_index('fips').mhi; b = S[S.year == y1].set_index('fips').mhi
+d = pd.DataFrame({'dl': np.log(b) - np.log(a)}).dropna(); d['st'] = POP[POP.year == 2020].set_index('fips').st.reindex(d.index); d['pop'] = POP[POP.year == 2020].set_index('fips')['pop'].reindex(d.index)
+d['ratio20'] = W[2020].reindex(d.index); d = d.dropna(); d = d[d['pop'] > 0]; d['metro'] = (R[f'rucc{VINT[2020]}'].reindex(d.index) <= 3).astype(int); d['grp'] = d.st + '_' + d.metro.astype(str)
+rows = []
+for thr in (2, 10):
+    d['h'] = (d.ratio20 > thr).astype(int)
+    for wname, w in [('population', d['pop']), ('counties', pd.Series(1.0, index=d.index))]:
+        m = smf.wls('dl ~ h + C(grp)', data=d, weights=w).fit(**cl(d)); ci = m.conf_int().loc['h']
+        rows.append(dict(hosts='hosts of 2020, held fixed', threshold=thr, outcome=f'change in log median household income, {y0}-{y1}', weights=wname, host_counties=int(d.h.sum()),
+                         counties=len(d), states=d.st.nunique(), fixed_effects=d.grp.nunique(), difference=m.params['h'], se=m.bse['h'], lo=ci[0], hi=ci[1], p=m.pvalues['h']))
+pd.DataFrame(rows).to_csv(os.path.join(OUT, 'c3_host_income_change.csv'), index=False); print(pd.DataFrame(rows).round(4).to_string(index=False))
+
 # Counties that became hosts in a period (below 1x at its start, above 2x at its end), against counties that stayed below 1x,
 # same state and metro status: change in log income and log population over the period, and over the period before it (placebo).
 Sw = S.pivot(index='fips', columns='year', values='mhi'); Pw = D.pivot(index='fips', columns='year', values='pop'); st = D.drop_duplicates('fips').set_index('fips').st

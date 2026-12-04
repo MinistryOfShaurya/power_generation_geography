@@ -21,6 +21,24 @@ The fleet was rebuilt and four analyses were added. Every result table, figure a
 | Host counties over time: output ÷ own demand by county, 1960–2025, under four definitions; persistence; fuel mix; income against comparable counties, 1989–2023; residential price and bill against comparable counties in six years, 2000–2023 | `02e_utilities_eia861_years.py`, `05f_host_evolution.py`, `05g_figures_host_evolution.py` (new) | counties above ten times their own demand produced 33–42% of US output in every benchmark year with 1.6–2.0% of the population; average residential bill within 1.2% of comparable counties in every year; new Figure 15 (`fig31`) |
 | Figures redrawn: 1950 shown with open markers, all-fuel series first, output-weighted series added, new Figure 11 (`fig29`) and `fig30` | `07_figures.py`, `14_supplement_figures.py`, `05d_figures_demand_hosts.py` | figures only |
 
+## Version 9 of the paper, second pass (December 2026): checks asked for in review
+
+The fleet build was made independent of the machine and the whole pipeline was rerun. Three small units carry a different generator label and the fleet differs by under 1 MW in 2000 and 2010; no number quoted in the paper changed.
+
+| Change | Script | Effect on the results |
+|---|---|---|
+| Every sort in the fleet build is stable, and the two sorts that rank candidate joins break ties by plant code and generator ID | `01_build_plants.py` | the build no longer depends on the processor; fleet of 2010 differs by 0.1 MW |
+| The join of generator IDs within a plant is counted by the condition it met | `01_build_plants.py` | three new rows in `validation_fleet_reconstruction.csv` |
+| Plants with no coordinates, placed at county population centres: share by year and fuel; resident distance with and without them; census-tract check | `03g_centroid_plants.py` (new) | 4.6% of 1970 capacity, none from 2020; the 1970 median resident distance lies between 14.0 and 15.8 km |
+| Coverage of the early fleet compared like with like (utility units against the utility-only series before 1989) | `03b_survivorship.py` | full coverage is a ratio of about 1.1; the fossil fleet is about 7% short in 1970 and 10% in 1960 |
+| The rule for urban land refitted to the urbanized areas of 1990 and 2000; distance to the 2010 urbanized areas held fixed | `03d_same_year_footprints.py` | `c1_footprint_calibration_by_year.csv`; two new series in `c1_same_year_footprints.csv` |
+| Least distance from output to demand: five-year capacity factors, plant-resampling ranges, three-way split of each change | `05i_haul_checks.py` (new) | the rise to 1990 appears with averaged factors, but its plant-resampling range is wide (−5 to +50 km); the fall since 1990 is in the Western Interconnection |
+| Queue against fleet split into resource mix and siting within resources; requests by year of entry | `04b_queue_decomposition.py` (new) | nearly all of the 11.5 km difference is siting within resources |
+| Change in income of the 2020 host counties, 1989–2023, as one test | `05f_host_evolution.py` | `c3_host_income_change.csv` |
+| `run_all.sh` checks for inputs that are not fetched automatically; `03e` and `03f` run without the HISDAC-US rasters | `run_all.sh`, `03e_generation_weighted.py`, `03f_change_intervals.py` | none |
+| The host-county figure has three panels (share, fuel mix, persistence); income against comparable counties is a separate figure | `05g_figures_host_evolution.py` | `fig31_host_evolution`, `fig32_host_income`; figures only |
+| Figure 9b marks the points measured against 2015 land; Figure 11 shows averaged factors and reported output by interconnection, with the axis in km | `07_figures.py` | figures only |
+
 ## Version 8 of the paper (December 2026): corrections after a full rebuild from the raw files
 
 Every table and figure was rebuilt from the raw files in a separate copy of the repository. Twelve defects were found and fixed, and the pipeline was re-run.

@@ -8,6 +8,15 @@ set -euo pipefail
 cd "$(dirname "$0")"
 step() { echo; echo "=== $1"; }
 
+# Inputs that are not stored in the repository and are not fetched automatically: stop here, with the source, if one is missing.
+need() { if [ ! -e "$1" ]; then echo "Missing input: $1"; echo "  $2"; MISSING=1; fi; }
+MISSING=0
+need data_raw/hisdac/BUA/BUA_2010.tif "HISDAC-US built-up areas (Uhl and Leyk): download BUA.tar.gz from https://doi.org/10.7910/DVN/J6CYUJ and extract it into data_raw/hisdac/. Needed by 03d (urban land of each year); without it 03e and 03f still run, with the same-year columns left empty."
+need data_raw/mer_t0702a.csv "EIA Monthly Energy Review, Table 7.2a (net generation by source); see the README, Data sources."
+need data_raw/eia861/f8612020.zip "Form EIA-861 for 2020; see the README, Data sources."
+if [ "$MISSING" = 1 ] && [ "${P5_SKIP_MISSING:-0}" != 1 ]; then echo "Add the files above, or set P5_SKIP_MISSING=1 to run the steps that do not need them."; exit 1; fi
+run() { if ! python "$1.py"; then echo "FAILED: $1.py"; [ "${P5_SKIP_MISSING:-0}" = 1 ] || exit 1; fi; }
+
 step "Pipeline 1: build the inputs"
 for s in 02a_socio_county_pop 02a_socio_county_race 02a_socio_saipe 02a_socio_acs2023 \
          02a_socio_urban_areas 02a_socio_rucc 02a_socio_boundaries; do python $s.py; done
@@ -19,13 +28,15 @@ python 02c_datacenters_merge_im3.py
 
 step "Pipeline 2: generation sprawl"
 python 03_component1_distance.py
+python 03g_centroid_plants.py
 python 03c_decomposition_historical.py
-python 03d_same_year_footprints.py
+run 03d_same_year_footprints
 python 03e_generation_weighted.py
 python 03f_change_intervals.py
 
 step "Pipeline 3: data centres and the queue"
 python 04_component2_datacenters.py
+python 04b_queue_decomposition.py
 
 step "Pipeline 4: relative sprawl, plants vs people, host-county income"
 python 13_extensions.py
@@ -42,6 +53,7 @@ python 02e_utilities_eia861_years.py
 python 05b_demand_weighted_metrics.py
 python 05c_host_counties.py
 python 05e_supply_demand_distance.py
+python 05i_haul_checks.py          # about half an hour: 200 redraws of the plants
 python 05f_host_evolution.py
 
 step "Pipeline 7: figures"

@@ -31,3 +31,30 @@ r['ratio'] = r.recon_mw / r.eia_summer_mw
 r['ratio_no_backfill'] = r.recon_no_backfill_mw / r.eia_summer_mw
 r.to_csv(os.path.join(OUT, 'validation_capacity_vs_eia.csv'), index=False)
 print(r[r.year.isin(YEARS + [2024])].pivot(index='year', columns='group', values=['ratio', 'ratio_no_backfill']).round(2))
+
+# ---------- like with like before 1989, and what a shortfall would do to the headline ----------
+# Through 1988 the EIA capacity series covers electric utilities only; from 1989 it covers all sectors. So before 1989 the
+# reconstructed units known from the utility files (EIA-860A 1990-1997, including their retirement records) are compared
+# with the series, and the ratio of 1988 (complete, because the 1990 file lists every utility unit then in service) is the
+# benchmark for full coverage. From 1989 all units are compared with the all-sector series.
+util = g.first_obs.le(1997) | g.source.astype(str).str.startswith('EIA-860A')
+pm = pd.read_parquet(os.path.join(PROC, 'plant_geometry_metrics.parquet'))[['plant_id', 'd_ua_km']]
+gd = g[g.lat.notna() & g.cap_mw.gt(0) & ~g.state.isin(['AK', 'HI'])].merge(pm, on='plant_id')
+FOS = grp['fossil']; rows = []
+for y in range(1950, 2025):
+    st = operating(g, y); f = st[st.fuel.isin(FOS)]; e = mp.loc[y, 'Fossil Fuels']
+    rows.append(dict(year=y, eia_series='electric utilities' if y < 1989 else 'all sectors', eia_summer_mw=e, recon_all_mw=f.cap_mw.sum(),
+                     recon_utility_files_mw=f[util.reindex(f.index)].cap_mw.sum()))
+c = pd.DataFrame(rows); c['like_for_like_ratio'] = np.where(c.year < 1989, c.recon_utility_files_mw, c.recon_all_mw) / c.eia_summer_mw
+b_util = float(c.loc[c.year == 1988, 'like_for_like_ratio'].iloc[0]); post = c[c.year >= 1989].like_for_like_ratio
+c['benchmark'] = np.where(c.year < 1989, b_util, post.median()); c['shortfall'] = (1 - c.like_for_like_ratio / c.benchmark).clip(lower=0)
+d25 = np.average(operating(gd, 2025).d_ua_km, weights=operating(gd, 2025).cap_mw)
+for y in YEARS:
+    s = operating(gd, y); bf = s[s.backfilled]
+    if not len(bf): continue
+    d = np.average(s.d_ua_km, weights=s.cap_mw); dbf = np.average(bf.d_ua_km, weights=bf.cap_mw)
+    sh = float(c.loc[c.year == min(y, 2024), 'shortfall'].iloc[0]) * s[s.fuel.isin(FOS)].cap_mw.sum() / s.cap_mw.sum()      # missing fossil capacity as a share of the whole fleet
+    c.loc[c.year == y, ['distance_km', 'distance_backfilled_units_km', 'distance_if_missing_like_backfilled_km']] = [d, dbf, (d + sh * dbf) / (1 + sh)]
+c.to_csv(os.path.join(OUT, 'validation_coverage_like_for_like.csv'), index=False)
+print(f'benchmark ratio: utilities 1988 = {b_util:.3f}; all sectors 1989-2024 = {post.min():.3f} to {post.max():.3f}')
+print(c[c.year.isin(YEARS + [1988, 1989])].round(3).to_string(index=False))
