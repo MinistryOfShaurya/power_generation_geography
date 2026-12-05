@@ -42,6 +42,23 @@ The fleet build was made independent of the machine and the whole pipeline was r
 | The host-county figure has three panels (share, fuel mix, persistence); income against comparable counties is a separate figure | `05g_figures_host_evolution.py` | `fig31_host_evolution`, `fig32_host_income`; figures only |
 | Figure 9b marks the points measured against 2015 land; Figure 11 shows averaged factors and reported output by interconnection, with the axis in km | `07_figures.py` | figures only |
 
+## Version 9 of the paper, third pass (December 2026): checks asked for in the fourth review
+
+No headline number changed. Three secondary results are stated more narrowly, the median is reported beside the mean, and the data-centre component moved from the main text to the supplement, so Figures 14 and 15 of the paper became Figures 13 and 14 and Table 5 became Table 4.
+
+| Change | Script | Effect on the results |
+|---|---|---|
+| The fall in distance against the Census urbanized areas of 1990–2010 is split between areas that overlap a 1990 area and areas that do not | `03h_urbanized_area_split.py` (new) | for the fleet of 1990, 2.9 km of the 7.8 km comes from the growth of existing areas and 4.9 km (63%) from newly designated areas, most of it at the 2000 change of Census criteria; `c1_urbanized_area_split.csv` |
+| The headline and relative sprawl against two other fixed references | `03h_urbanized_area_split.py` | relative sprawl 14.4, 13.6 and 14.1 km against 2020 edges, 1990 edges and 2020 centres; `c1_reference_checks.csv` |
+| Capacity-weighted median distance, and the mean without storage | `03h_urbanized_area_split.py` | median 2.0 km in 1970 and 17.2 km in 2025; the mean without storage differs by at most 0.3 km; `c1_median_and_storage.csv` |
+| The split into fuel mix and siting repeated with fuel classes merged and with other entry thresholds | `03c_decomposition_historical.py` | siting share 77% with ten classes, 79%, 56% and 81% with classes merged, 93% with no entry threshold; `c1_decomposition_groupings.csv` |
+| The region assigned to a county by its five nearest plants breaks ties by plant code | `05e_supply_demand_distance.py` | the four `c1_supply_demand*.csv` tables are unchanged on our machine; the result no longer depends on the machine |
+| Household costs by the groups of the paper's table (0.5–2, 2–10, above 10 times own demand) | `05c_host_counties.py` | `c3_host_costs_by_table_group.csv`; the earlier file with finer groups is kept |
+| Figures: median line in Figure 3a; five-year series in the legend of Figure 11; Figure 13c–d in the groups of the table; Figure 14a with reported output and one estimate; notes inside panels removed (they are in the captions) | `07_figures.py`, `05d_figures_demand_hosts.py`, `05g_figures_host_evolution.py` | figures only |
+| The eight HISDAC-US built-up layers that `03d` reads are stored in `data_raw/hisdac/BUA/` | `.gitignore`, `run_all.sh`, `README.md` | the same-year series can be rerun from the repository |
+| The whole pipeline was rerun from the raw files and every result table compared with the one it replaced | `06b_rerun_compare.py` | all 79 result tables identical; `validation_rerun.csv` now covers every table in `results/` |
+| The README gives the measured run time (30 to 70 minutes) | `README.md`, `run_all.sh` | none |
+
 ## Version 8 of the paper (December 2026): corrections after a full rebuild from the raw files
 
 Every table and figure was rebuilt from the raw files in a separate copy of the repository. Twelve defects were found and fixed, and the pipeline was re-run.

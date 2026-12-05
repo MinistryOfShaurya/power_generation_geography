@@ -90,3 +90,31 @@ print(D[['metric', 'y0', 'y1', 'total0', 'total1', 'change', 'mix', 'within', 'm
 print(C.pivot(index='year', columns='metric', values=['actual', 'shares_fixed_1970', 'distances_fixed_1970']).round(4))
 print(H[H.group.isin(['all', 'all_ex_hydro'])].round(3).to_string())
 print(D[(D.metric == 'd_ua') & (D.y0 == 1970) & (D.y1 == 2025)][[c for c in D.columns if c.startswith(('mix_', 'within_'))]].T.round(2))
+
+# ---------- the same split under other fuel groupings and entry thresholds ----------
+# A split into mix and siting is defined only for the classes it is given. Classes are merged here (shares add; the class mean is the
+# share-weighted mean of its members) and the split is repeated, to show how far the siting share depends on the grouping.
+GROUPINGS = {'ten classes (main)': {f: f for f in FU},
+             'gas steam/combined cycle and peakers merged': {**{f: f for f in FU}, 'gas_peaker': 'gas'},
+             'all fossil merged': {**{f: f for f in FU}, 'coal': 'fossil', 'gas': 'fossil', 'gas_peaker': 'fossil', 'oil': 'fossil'},
+             'fossil, nuclear, hydro, all other': {'coal': 'fossil', 'gas': 'fossil', 'gas_peaker': 'fossil', 'oil': 'fossil', 'nuclear': 'nuclear', 'hydro': 'hydro',
+                                                   'wind': 'other', 'solar': 'other', 'storage': 'other', 'other': 'other'}}
+def split(y0, y1, mapping, thr):
+    def agg(y):
+        a = F[F.year == y].assign(cls=lambda t: t.fuel.map(mapping)); a['sd'] = a.share * a.d_ua
+        q = a.groupby('cls')[['share', 'sd']].sum(); q['d'] = q.sd / q.share
+        return q
+    a, b = agg(y0), agg(y1); cl = sorted(set(a.index) | set(b.index))
+    s0 = a.share.reindex(cl).fillna(0); s1 = b.share.reindex(cl).fillna(0)
+    d0 = a.d.reindex(cl).where(s0 >= thr); d1 = b.d.reindex(cl).where(s1 >= thr); d0 = d0.fillna(d1); d1 = d1.fillna(d0)
+    mix = ((s1 - s0) * (d0 + d1) / 2).sum(); within = ((d1 - d0) * (s0 + s1) / 2).sum()
+    return mix, within
+GS = []
+for name, mp in GROUPINGS.items():
+    for thr in (0.001, 0.0, 0.01):
+        if thr != 0.001 and name != 'ten classes (main)': continue
+        for y0, y1 in [(1970, 2025), (1970, 1990), (2010, 2025)]:
+            mix, within = split(y0, y1, mp, thr)
+            GS.append(dict(grouping=name, entry_threshold_pct=100 * thr, y0=y0, y1=y1, mix_km=mix, within_km=within, change_km=mix + within, within_share_pct=100 * within / (mix + within)))
+GS = pd.DataFrame(GS); GS.to_csv(os.path.join(OUT, 'c1_decomposition_groupings.csv'), index=False)
+print(GS.round(2).to_string(index=False))

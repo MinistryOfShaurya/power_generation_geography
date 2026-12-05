@@ -60,7 +60,7 @@ fig.text(0.01, -0.15, 'Relative sprawl: change since 1970 in the capacity-weight
 save(fig, 'fig27_distance_to_demand')
 
 # ---------- fig28: concentration of generation and household energy costs ----------
-C, P, E = R('c3_capacity_concentration.csv'), R('c3_host_county_profile_2020.csv').set_index('group'), R('c3_host_costs_by_export_ratio.csv')
+C, P, E = R('c3_capacity_concentration.csv'), R('c3_host_county_profile_2020.csv').set_index('group'), R('c3_host_costs_by_table_group.csv')
 fig, ax = plt.subplots(2, 2, figsize=(W2, 5.6)); ax = ax.ravel()
 for col, c, m, ls, lab in [('capacity_share_gt2x', ACCENT, 'o', '-', 'Capacity, 2'), ('capacity_share_gt10x', ACCENT, 'o', '--', 'Capacity, 10'),
                            ('population_share_gt2x', POPC, 's', '-', 'Population, 2'), ('population_share_gt10x', POPC, 's', '--', 'Population, 10')]:
@@ -78,7 +78,7 @@ for off, col, c, lab in [(0.2, 'share_us_generation_pct', ACCENT, 'Net generatio
 ax[1].set_yticks(y, glab, fontsize=8); ax[1].set_ylabel('County generation relative to own demand'); ax[1].set_xlim(0, 50)
 ax[1].set_xlabel('Share of the contiguous US total, 2020 (%)'); ax[1].grid(axis='y', visible=False)
 ax[1].legend(fontsize=7, loc='center right'); ax[1].set_title('b  Generation and households, 2020', loc='left')
-bins, blab = ['0.5-2', '2-5', '5-20', 'over_20'], ['0.5–2', '2–5', '5–20', '>20']
+bins, blab = ['0.5-2', '2-10', 'over_10'], ['0.5–2', '2–10', '>10']
 for k, (out, unit, ttl) in enumerate([('elec_per_hh', 'Difference in electricity spending\n(US$ per household per year)', 'c  Household electricity expenditure'),
                                        ('low_elec_burden_pct', 'Difference in electricity burden\n(percentage points of income)', 'd  Electricity bill ÷ income, households ≤80% AMI')]):
     d = E[E.outcome == out].set_index('export_ratio').loc[bins]; a = ax[k + 2]
@@ -88,12 +88,11 @@ for k, (out, unit, ttl) in enumerate([('elec_per_hh', 'Difference in electricity
     if out == 'elec_per_hh':          # the same contrast for all counties above twice their demand: as observed, and with every county given the national household mix
         SP = R('c3_host_costs_specifications.csv')
         ob = SP[SP.specification.str.startswith('Baseline') & (SP.outcome == 'elec_per_hh')].iloc[0]; sd = SP[SP.specification.str.startswith('Every county given') & (SP.outcome == 'std_elec_per_hh')].iloc[0]
-        for xk, r_, mf in [(4.7, ob, ACCENT), (6.0, sd, 'white')]:
+        for xk, r_, mf in [(3.7, ob, ACCENT), (5.0, sd, 'white')]:
             a.errorbar([xk], [r_.difference], yerr=[1.96 * r_.se], fmt='o', ms=5, mfc=mf, mec=ACCENT, mew=1.2, ecolor=INK, lw=0.9, capsize=3)
-        a.axvline(3.85, color='#bbbbbb', lw=0.6, ls=':')
-        a.set_xticks([0, 1, 2, 3, 4.7, 6.0], blab + ['>2\nobserved', '>2\nnational\nmix'], fontsize=7.5)
+        a.axvline(2.85, color='#bbbbbb', lw=0.6, ls=':')
+        a.set_xticks([0, 1, 2, 3.7, 5.0], blab + ['>2\nobserved', '>2\nnational\nmix'], fontsize=7.5)
     a.set_title(ttl, loc='left')
-    a.text(0.03, 0.96, 'Reference: counties generating less\nthan half of their own demand', transform=a.transAxes, va='top', fontsize=6.8, color='#444')
     a.set_ylim(min(0, a.get_ylim()[0]), a.get_ylim()[1] * 1.25)
 fig.tight_layout()
 fig.text(0.01, -0.035, '(a) Ratio: county share of US operating capacity ÷ county share of US electricity demand. (c, d) Difference from counties generating less than half '

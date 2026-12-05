@@ -1,7 +1,7 @@
 """05g_figures_host_evolution.py -- figures for the host-county results over time (05f).
 
-figures/fig31_host_evolution : (a) share of US output and of US population in counties generating more than ten times their own
-                               demand, 1960-2025, under four definitions; (b) fuel mix of the output of those counties;
+figures/fig31_host_evolution : (a) share of US output (estimated and reported), of US capacity and of US population in counties
+                               generating more than ten times their own demand, 1960-2025 (the other definitions are in the table); (b) fuel mix of the output of those counties;
                                (c) persistence: where the hosts of 1970 are later, and where the hosts of 2025 were earlier.
 figures/fig32_host_income    : median household income of host counties against counties in the same state and with the same
                                metropolitan status, 1989-2023 (hosts of 2020 held fixed, and hosts of the nearest benchmark year).
@@ -28,8 +28,6 @@ fig2, d = plt.subplots(figsize=(W1 * 1.3, 3.6))
 top = E[E.export_class == '>10']
 for out, dem, col, ls, lw, lab in [('estimated', 'total_jobs', ACCENT, '-', 2.0, 'Output, estimated'),
                                    ('reported', 'total_jobs', INK, '-', 1.6, 'Output, reported (2005–2025)'),
-                                   ('national_cf', 'total_jobs', ACCENT, ':', 1.1, 'Output, national capacity factors'),
-                                   ('estimated', 'total', ACCENT, '--', 1.1, 'Output, industry shared by population'),
                                    ('capacity', 'total_jobs', GREY, '-', 1.3, 'Capacity')]:
     q = top[(top.output == out) & (top.demand == dem)].sort_values('year')
     a.plot(q.year, q.share_us_output_pct, ls, color=col, lw=lw, marker='o', ms=2.6, label=lab)

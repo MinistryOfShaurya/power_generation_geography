@@ -22,11 +22,12 @@
 | | 1970 | 2025 | File |
 |---|---|---|---|
 | Distance from the average megawatt to the nearest urban area (≥50,000 people) | 20.6 km | 32.2 km | `results/c1_capacity_weighted_metrics.csv` |
+| The same, capacity-weighted median (half of capacity lies within this distance) | 2.0 km | 17.2 km | `results/c1_median_and_storage.csv` |
 | The same, excluding hydro | 13.9 km | 30.7 km | `results/c1_capacity_weighted_metrics.csv` |
 | The same, weighted by the electricity each unit produces | 21.0 km | 31.2 km | `results/c1_generation_weighted_series.csv` |
-| Distance to the Census urbanized areas of each census (cities grew towards plants; urban growth after 2010 is not observed) | 33.2 km (1990) | 26.0 km (2010) | `results/c1_same_year_footprints.csv` |
+| Distance to the Census urbanized areas of each census (about three-fifths of the fall comes from places newly classed as urbanized, most of it at the 2000 change of criteria; urban growth after 2010 is not observed) | 33.2 km (1990) | 26.0 km (2010) | `results/c1_same_year_footprints.csv`, `results/c1_urbanized_area_split.csv` |
 | Distance to the built-up urban land of the same year, two rules for urban land | 38.6–52.2 km | 23.1–29.4 km (2010) | `results/c1_same_year_footprints.csv` |
-| Least distance that the year's output must travel to reach the year's demand, within interconnections (rose to 1990 and has not risen since; the later fall is in the Western Interconnection) | 97 km | 103 km (124 km in 1990) | `results/c1_supply_demand_distance.csv`, `results/c1_haul_intervals.csv` |
+| Least distance that the year's output must travel to reach the year's demand, within interconnections (higher in 1990 than in 1970 and has not risen since; the later fall is in the Western Interconnection) | 97 km | 103 km (124 km in 1990) | `results/c1_supply_demand_distance.csv`, `results/c1_haul_intervals.csv` |
 | Relative sprawl: plants' move minus people's move, since 1970 | | 14.4 km (19.5 km excl. hydro) | `results/c1_relative_sprawl.csv` |
 | Share of the fall in proximity caused by plants moving, not people | | about 80% | `results/c1_plants_vs_people.csv` |
 | Median data centre vs median resident to a ≥230 kV substation | | 4.0 km vs 7.4 km | `results/c2_datacenter_distance_summary.csv` |
@@ -44,7 +45,7 @@
 <p align="center">
   <img src="figures/fig28_host_counties.png" alt="Concentration of generation in surplus counties and household energy costs" width="760">
 </p>
-<p align="center"><sub>Counties whose share of US capacity exceeds their share of US electricity demand, and household energy costs in the counties that host generation (paper Figure 14).</sub></p>
+<p align="center"><sub>Counties whose share of US capacity exceeds their share of US electricity demand, and household energy costs in the counties that host generation (paper Figure 13).</sub></p>
 
 ---
 
@@ -76,7 +77,7 @@ Pinned versions are in `requirements.txt`.
 
 **Tested on:** macOS 27 (arm64) and Ubuntu 24.04 LTS (x86_64), Python 3.13: full run from raw data.
 **Hardware:** a normal laptop. No GPU.
-**Internet:** needed once, on the first run, to fetch two Census files (about 300 MB) and the DOE LEAD county files (about 780 MB unzipped) that are over GitHub's file-size limit. The HISDAC-US built-up rasters (a download of about 130 MB; the eight layers used take 48 MB in `data_raw/hisdac/`) are not stored either: see Data sources. Everything else is in the repository.
+**Internet:** needed once, on the first run, to fetch two Census files (about 300 MB) and the DOE LEAD county files (about 780 MB unzipped) that are over GitHub's file-size limit. Everything else is in the repository, including the eight HISDAC-US built-up layers that `03d` reads (48 MB in `data_raw/hisdac/BUA/`).
 
 ## 2. Installation
 
@@ -102,7 +103,7 @@ Every number and figure in the paper is already in the repository:
 - `results/`: the result tables (CSV), one per analysis step.
 - `figures/`: every figure in the paper and the supplement, as PNG and PDF.
 
-To make them yourself, run the full reproduction below. It takes about 15 minutes.
+To make them yourself, run the full reproduction below. It takes 30 to 70 minutes.
 
 ## 4. Full reproduction
 
@@ -114,7 +115,7 @@ bash run_all.sh
 
 This runs seven pipelines in order. Later steps read the outputs of earlier ones, so keep the order.
 
-**Expected run time:** about 15 to 20 minutes on a normal computer (the optimal-transport step, `05e`, takes about four minutes of that), plus the one-time downloads.
+**Expected run time:** 30 to 70 minutes on a laptop, depending on what else it is doing, plus the one-time downloads. Two steps take most of it: `05i` (200 redraws of the plants for the least distance) 13 to 36 minutes and `05e` (optimal transport) 4 to 13 minutes.
 
 **Checking your run against ours:** copy the shipped tables first, run, then compare:
 
@@ -155,10 +156,11 @@ Cleans the raw files into `data_processed/`.
 |---|---|---|
 | `03_component1_distance.py` | Capacity-weighted distance to the nearest urban area, people within 50 km of each megawatt, residents' distance to the nearest plant; 95% bootstrap intervals | `c1_capacity_weighted_metrics.csv`, `c1_generation_weighted_metrics.csv`, `c1_people_to_plants.csv` |
 | `03g_centroid_plants.py` | Plants with no coordinates in any file, which 01 places at the population centre of their county: share of capacity and of plants by year and fuel; the resident distance with and without them (lower and upper bound); the same distance from census tracts for 2020 and 2025 | `c1_centroid_plants.csv`, `c1_resident_distance_bounds.csv` |
-| `03c_decomposition_historical.py` | Kitagawa split into fuel mix and siting within fuels; counterfactuals; test against each census year's own cities | `c1_decomposition.csv`, `c1_counterfactual_series.csv`, `c1_historical_geography.csv`, `c1_fuel_shares_and_means.csv` |
+| `03c_decomposition_historical.py` | Kitagawa split into fuel mix and siting within fuels; counterfactuals; test against each census year's own cities | `c1_decomposition.csv`, `c1_counterfactual_series.csv`, `c1_historical_geography.csv`, `c1_fuel_shares_and_means.csv`, `c1_decomposition_groupings.csv` (the same split with fuel classes merged and with other entry thresholds) |
 | `03d_same_year_footprints.py` | The same distance against each year's own urban land: built-up land from HISDAC-US (rule calibrated to the 2010 urbanized areas, and refitted to those of 1990 and 2000 as a check), Census urbanized areas of each census from 1990, fixed city centres and the edges of the largest cities | `c1_same_year_footprints.csv`, `c1_same_year_decomposition.csv`, `c1_footprint_calibration.csv` |
 | `03e_generation_weighted.py` | The series weighted by electricity produced: nameplate × the capacity factor of the fuel in its state and year; checked against plant output for 2005–2025 | `c1_generation_weighted_series.csv`, `c1_generation_decomposition.csv`, `c1_capacity_factors.csv`, `c1_capacity_factors_state.csv` |
 | `03f_change_intervals.py` | 95% intervals for changes between years (paired bootstrap over plants) | `c1_change_intervals.csv` |
+| `03h_urbanized_area_split.py` | The fall in distance against the Census urbanized areas of 1990, 2000 and 2010, split between areas that overlap a 1990 area (growth of existing areas) and areas that do not (newly designated); the headline and relative sprawl against two other fixed references (edges of the 1990 urbanized areas, centres of the 2020 urban areas); the capacity-weighted median and the mean without storage | `c1_urbanized_area_split.csv`, `c1_reference_checks.csv`, `c1_median_and_storage.csv` |
 
 ### Pipeline 3: data centres and the queue
 
@@ -192,7 +194,7 @@ People are not the same as electricity demand, so this pipeline rebuilds county 
 | `02d_utilities_eia861.py` | Utility type (cooperative, public, investor-owned) and residential price by county, 2020 (Form EIA-861) |
 | `02e_utilities_eia861_years.py` | The same for 2000, 2005, 2010, 2015, 2020 and 2023: county residential price, use and bill per customer, and utility type (Form EIA-861 files `f86100`, `f86105`, `f86110`, `f8612015`, `f8612020`, `f8612023` in `data_raw/eia861/`) | `data_processed/county_utilities_by_year.csv` |
 | `05b_demand_weighted_metrics.py` | Relative sprawl, people within 50 km and distance to the nearest plant ≥50 MW, with total, residential, commercial or industrial demand as the weight; the plants-versus-demand split | `c1_demand_weighted_metrics.csv`, `c1_demand_plants_vs_demand.csv` |
-| `05c_host_counties.py` | Concentration of capacity relative to demand, 1970–2025; 2020 county net generation (signed, so pumped storage and station use count against it) ÷ own demand against household income, electricity spending and energy burden (DOE LEAD 2022), within state and metro status, eight specifications, by ratio band and by main fuel. Connecticut enters as the nine planning regions that LEAD 2022 and RUCC 2023 use, with its demand moved from the old counties by 2020 tract population | `c3_capacity_concentration.csv`, `c3_host_county_profile_2020.csv`, `c3_host_costs_specifications.csv`, `c3_host_costs_by_export_ratio.csv`, `c3_host_costs_by_fuel.csv` |
+| `05c_host_counties.py` | Concentration of capacity relative to demand, 1970–2025; 2020 county net generation (signed, so pumped storage and station use count against it) ÷ own demand against household income, electricity spending and energy burden (DOE LEAD 2022), within state and metro status, eight specifications, by ratio band and by main fuel. Connecticut enters as the nine planning regions that LEAD 2022 and RUCC 2023 use, with its demand moved from the old counties by 2020 tract population | `c3_capacity_concentration.csv`, `c3_host_county_profile_2020.csv`, `c3_host_costs_specifications.csv`, `c3_host_costs_by_export_ratio.csv`, `c3_host_costs_by_table_group.csv` (the groups of the paper's table: 0.5–2, 2–10, above 10), `c3_host_costs_by_fuel.csv` |
 | `05f_host_evolution.py` | Host counties over time: county output ÷ own demand in 1960–2025 under four definitions; persistence of host counties; fuel mix of their output; rurality; income and poverty against counties of the same state and metro status, 1989–2023 (SAIPE); residential price, use and bill against the same counties in six years, 2000–2023 (from `02e`); counties that became hosts against counties that did not | `c3_host_evolution.csv`, `c3_host_persistence.csv`, `c3_host_fuel_mix.csv`, `c3_host_rurality.csv`, `c3_host_income_by_year.csv`, `c3_host_entry_effects.csv`, `c3_host_prices_by_year.csv`, `data_processed/county_export_ratio_panel.csv` |
 | `05d_figures_demand_hosts.py` | Figures for this pipeline | `figures/fig27_distance_to_demand`, `figures/fig28_host_counties`, `figures/supp/S21_zone_trends_pjm.png` |
 | `05g_figures_host_evolution.py` | Figures for the host-county results over time: who hosts, and income against comparable counties | `figures/fig31_host_evolution`, `figures/fig32_host_income` |
@@ -233,9 +235,8 @@ Every figure is also saved as PDF (vector) beside the PNG. `figstyle.py` holds t
 | Figure 10 | `figures/fig27_distance_to_demand.png` |
 | Figure 11 | `figures/fig29_supply_demand_separation.png` |
 | Figure 12 | `figures/fig06_queue_vs_fleet.png` |
-| Figure 13 | `figures/fig09_datacentre_ecdf.png` |
-| Figure 14 | `figures/fig28_host_counties.png` |
-| Figure 15 | `figures/fig31_host_evolution.png` |
+| Figure 13 | `figures/fig28_host_counties.png` |
+| Figure 14 | `figures/fig31_host_evolution.png` |
 | Figure S11 | `figures/fig01_fleet_maps.png` |
 | Figures S12–S17 | `figures/supp/S01_decades_coal.png` … `S06_decades_solar.png` |
 | Figure S18 | `figures/supp/S14_distance_bands.png` |
@@ -258,10 +259,10 @@ Every figure is also saved as PDF (vector) beside the PNG. `figstyle.py` holds t
 | Figure S38 | `figures/fig25_within_ua_datacentres.png` |
 | Figure S39 | `figures/fig24_preopening_income.png` |
 | Figure S40 | `figures/fig32_host_income.png` |
+| Figure S41 | `figures/fig09_datacentre_ecdf.png` |
 | Table 2a, Table 2b | `c1_capacity_weighted_metrics.csv`, `c1_resident_distance_bounds.csv`, `c1_generation_weighted_series.csv`, `c1_people_to_plants.csv`, `c1_relative_sprawl.csv` |
 | Table 3, Table S7 | `c1_decomposition.csv` |
-| Table 4 | `c2_datacenter_distance_summary.csv` |
-| Table 5 | `c3_host_county_profile_2020.csv` |
+| Table 4 | `c3_host_county_profile_2020.csv` |
 | Table S9, Table S26 | `c3_preopening_income.csv`, `c3_preopening_income_county_events.csv` |
 | Table S2 | `validation_capacity_vs_eia.csv` |
 | Tables S3, S4 | `c1_capacity_weighted_metrics.csv` (`kind` = vintage / stock) |
@@ -297,6 +298,12 @@ Every figure is also saved as PDF (vector) beside the PNG. `figstyle.py` holds t
 | Tables S40, S41 | `c1_queue_decomposition.csv`, `c1_queue_by_request_year.csv` |
 | Table S42 | `c3_host_income_change.csv` |
 | Tables S43, S44 | data sources and evidence behind each result (text tables; see Data sources below) |
+| Table S45 | `c2_datacenter_distance_summary.csv` |
+| Table S46 | `c1_urbanized_area_split.csv` |
+| Table S47 | `c1_decomposition_groupings.csv` |
+| Table S48 | `c1_reference_checks.csv` |
+| Table S49 | `c3_host_evolution.csv`, `c3_host_county_profile_2020.csv`, `c3_capacity_concentration.csv` |
+| Table S6 (rows without storage and for the median), Table 2a (median) | `c1_median_and_storage.csv`, `c1_capacity_weighted_metrics.csv` |
 
 All result files are in `results/`. `figures/supp/` also holds regional close-up maps (S07–S13) that are not in the paper.
 
@@ -355,7 +362,7 @@ All sources are public. Files were downloaded again on 15-16 November 2026.
 | `census/CenPop20*_Mean_*.txt` | County and tract population centres, 2010 and 2020 | https://www2.census.gov/geo/docs/reference/cenpop2020/ |
 | `socio/popest/` | County population estimates 1970–2020 (intercensal) | https://www2.census.gov/programs-surveys/popest |
 | `socio/urban_areas/` | 2020 and 2010 Census urban areas and their population lists; urbanized areas of 1990 and 2000 (`ua99_d00_shp.zip` and the 1990 file) | https://www2.census.gov/geo/tiger/ |
-| `hisdac/BUA/BUA_1950.tif` … `BUA_2015.tif` (not stored; download `BUA.tar.gz` and extract it here) | HISDAC-US built-up areas, 250 m grid, every five years (Uhl and Leyk) | https://doi.org/10.7910/DVN/J6CYUJ |
+| `hisdac/BUA/BUA_1950.tif` … `BUA_2015.tif` (the eight layers used, stored; the full archive is `BUA.tar.gz` at the link) | HISDAC-US built-up areas, 250 m grid, every five years (Uhl and Leyk) | https://doi.org/10.7910/DVN/J6CYUJ |
 | `socio/tiger/` | County and state boundaries (2020), and the 2023 county file for Connecticut's nine planning regions (`cb_2023_us_county_500k.zip`, downloaded by `05c` if missing) | https://www2.census.gov/geo/tiger/ |
 | `socio/gazetteer/` | County and tract land areas | https://www2.census.gov/geo/docs/maps-data/data/gazetteer |
 | `socio/acs2023/` | American Community Survey 2019–2023 5-year tables | https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF |

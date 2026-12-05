@@ -126,9 +126,10 @@ _gw = pd.read_csv(os.path.join(OUT, 'c1_generation_weighted_series.csv')); _gw =
 _g0 = pd.read_csv(os.path.join(OUT, 'c1_generation_weighted_series.csv')); _g0 = _g0[(_g0.group == 'all') & (_g0.year == 1950) & _g0.weight.str.startswith('generation (fuel-year')]
 _gw = pd.concat([_g0, _gw]).sort_values('year')
 line50(ax, _gw.year, _gw.d_ua, CONTRAST, 'All, weighted by electricity produced', ms=2.5, lw=1.2)
+_md = st[st.fuel == 'all']; ax.plot(_md.year, _md.d_ua_median, color=INK, ls='--', lw=1.0, marker='s', ms=2.6, mfc='white', label='All capacity, median')          # half of capacity lies nearer than this
 _ci = pd.read_csv(os.path.join(OUT, 'c1_change_intervals.csv')); _ci = _ci[(_ci.y0 == 1970) & (_ci.y1 == 2025) & (_ci.weight == 'capacity') & _ci.metric.str.startswith('distance to 2020')].set_index('group')
 _note = 'Change 1970–2025 with 95% interval (plants resampled): ' + '; '.join(f'{lab} +{_ci.change[k]:.1f} km ({_ci.change_lo[k]:.1f} to {_ci.change_hi[k]:.1f})' for k, lab in [('all', 'all capacity'), ('all_ex_hydro', 'excluding hydro')]) + '.'
-ax.set_ylabel('Capacity-weighted mean distance to\nthe nearest 2020 urban area (km)'); ax.set_ylim(0, None); ax.legend(loc='lower right', fontsize=6.8)
+ax.set_ylabel('Capacity-weighted mean distance to\nthe nearest 2020 urban area (km)'); ax.set_ylim(0, None); ax.legend(loc='upper left', fontsize=6.5)
 ax.set_title('a  Whole fleet', loc='left')
 ax = axes[1]
 for fu in ['coal', 'gas', 'gas_peaker', 'oil', 'nuclear', 'hydro', 'wind', 'solar', 'storage']:
@@ -383,8 +384,6 @@ ax.plot(q.year, q.mean_km, lw=0.7, color=INK, alpha=0.45, label='All, wider rule
 q = SY[(SY.footprint == 'Census urbanized areas of the same census') & (SY.group == 'all')]
 ax.plot(q.year, q.mean_km, ls='--', lw=1.0, color=INK, marker='s', ms=3, mfc='white', label='All, Census urbanized areas of that census')
 ax.set_title("b  To each year's own urban land", loc='left', fontsize=8)
-ax.annotate('2020, 2025:\nland of 2015', xy=(2022, float(SY[(SY.footprint == 'built-up footprint of the same year (HISDAC-US)') & (SY.group == 'all') & (SY.year == 2025)].mean_km.iloc[0])),
-            xytext=(1996, 6), fontsize=6, color='#555555', arrowprops=dict(arrowstyle='-', lw=0.5, color='#888888'))
 ax = axes[2]
 for grp, cc, lb in GRP:
     q = Hh[Hh.group == grp]; line50(ax, q.year, q.d_dense_same_year, cc, lb, ms=2.5, lw=1.3)
@@ -416,8 +415,9 @@ for r_, c in [('Eastern', INK), ('Western', ACCENT), ('ERCOT', TEAL)]:
     q = SR[SR.region == r_].sort_values('year'); ax.plot(q.year, q.mean_km, color=c, marker='o', ms=2.8, lw=1.4, label=r_)
     q = SRr[SRr.region == r_].sort_values('year'); ax.plot(q.year, q.mean_km, color=c, ls='--', marker='s', ms=2.4, lw=1.0, mfc='white')          # plant reports, 2005-2025
     q = HA[HA.region == r_].sort_values('year'); ax.plot(q.year, q.mean_km, color=c, lw=0.8, ls=':')                                            # averaged capacity factors
-ax.set_title('c  By interconnection (electricity produced)', loc='left', fontsize=8); ax.set_ylim(0, None); ax.set_ylabel('Least distance from output to demand (km)'); ax.legend(fontsize=6.5, loc='lower right', ncol=3, columnspacing=1.0, handlelength=1.4)
-h_, l_ = axes[0].get_legend_handles_labels(); fig.tight_layout(rect=(0, 0.08, 1, 1)); fig.legend(h_, l_, loc='lower center', ncol=3, fontsize=7, bbox_to_anchor=(0.5, 0.0))
+ax.set_title('c  By interconnection (electricity produced)', loc='left', fontsize=8); ax.set_ylim(0, None); ax.set_ylabel('Least distance from output to demand (km)'); ax.legend(fontsize=6.5, loc='upper right', ncol=3, columnspacing=1.0, handlelength=1.4); ax.set_ylim(0, ax.get_ylim()[1] * 1.12)
+h_, l_ = axes[0].get_legend_handles_labels(); h_.append(Line2D([], [], color=CONTRAST, lw=0.8, ls=':')); l_.append('Estimated, capacity factors averaged over five years (b, c)')
+fig.tight_layout(rect=(0, 0.11, 1, 1)); fig.legend(h_, l_, loc='lower center', ncol=2, fontsize=7, bbox_to_anchor=(0.5, 0.0))
 save(fig, 'fig29_supply_demand_separation')
 
 # ---------- Fig 30 (supplement): the same-year result under other definitions of urban land ----------

@@ -48,9 +48,12 @@ P = g.groupby('plant_id').agg(lat=('lat', 'first'), lon=('lon', 'first')).reset_
 known = P[P.nerc.notna()].reset_index(drop=True); kt = tree(known.lat.values, known.lon.values)
 
 def vote(lat, lon, col, k=5):
-    """Most frequent value of `col` among the k nearest plants that report one (a tie goes to the nearer plants)."""
+    """Most frequent value of `col` among the k nearest plants that report one (a tie goes to the nearer plants).
+    Plants at the same distance (to the metre) are ordered by plant code, so the result does not depend on the machine."""
     src = known[known[col].notna()].reset_index(drop=True); t = kt if len(src) == len(known) else tree(src.lat.values, src.lon.values)
-    _, i = nearest_km(t, lat, lon, k=k); v = src[col].to_numpy(dtype=object)[i]; out = []
+    d, i = nearest_km(t, lat, lon, k=k + 5); pid = src.plant_id.to_numpy()[i]
+    o = np.lexsort((pid, np.round(d, 3)), axis=1)[:, :k]; i = np.take_along_axis(i, o, axis=1)
+    v = src[col].to_numpy(dtype=object)[i]; out = []
     for r in v:
         _, first, n = np.unique(r, return_index=True, return_counts=True); out.append(r[first[n == n.max()].min()])
     return np.array(out, dtype=object)

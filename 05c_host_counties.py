@@ -198,6 +198,17 @@ for y in OUTC:
             rows.append(dict(outcome=y, export_ratio=b[2:], counties=int((Xb.bin == b).sum()), difference_vs_under_half=m.params[k], se=m.bse[k], p=m.pvalues[k]))
 pd.DataFrame(rows).to_csv(os.path.join(OUT, 'c3_host_costs_by_export_ratio.csv'), index=False)
 
+# the same comparison in the groups of the main table (0.5-2, 2-10 and over 10 times own demand, against under half)
+Xt = X.copy(); Xt['bin'] = pd.cut(Xt.ratio, [-np.inf, 0.5, 2, 10, np.inf], labels=['a_under_0.5', 'b_0.5-2', 'c_2-10', 'd_over_10'])
+rows = []
+for y in OUTC:
+    m = smf.wls(f'{y} ~ C(bin) + C(grp)', data=Xt, weights=Xt.households).fit(cov_type='cluster', cov_kwds={'groups': Xt.st.astype('category').cat.codes})
+    for k in m.params.index:
+        if k.startswith('C(bin)'):
+            b = k.split('T.')[1].rstrip(']')
+            rows.append(dict(outcome=y, export_ratio=b[2:], counties=int((Xt.bin == b).sum()), difference_vs_under_half=m.params[k], se=m.bse[k], p=m.pvalues[k]))
+pd.DataFrame(rows).to_csv(os.path.join(OUT, 'c3_host_costs_by_table_group.csv'), index=False)
+
 rows = []
 for f in ['coal', 'gas', 'nuclear', 'wind', 'solar', 'hydro']:
     d = X[(X.ratio <= 2) | (X.main_fuel == f)].copy(); d['x'] = ((d.ratio > 2) & (d.main_fuel == f)).astype(int)
