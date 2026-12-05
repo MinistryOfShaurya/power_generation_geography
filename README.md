@@ -208,11 +208,10 @@ People are not the same as electricity demand, so this pipeline rebuilds county 
 | `07_figures.py` | `figures/fig*.png` and `.pdf` |
 | `14_supplement_figures.py` | `figures/supp/` (map atlas) and the remaining paper figures |
 
-### Front-page figures (run last)
+### Interactive figures (run last)
 
 | Script | Outputs |
 |---|---|
-| `08a_concept_diagram.py` | `assets/concept.png` (the drawing at the top of this page; schematic, not to scale) and `assets/concept_editable.pptx` (the same drawing as editable PowerPoint shapes, one group per element) |
 | `08b_interactive_figures.py` | `figures/interactive/` (Sankey diagram and county map as HTML, with PNG previews) |
 
 The county map reads the county table written by `05c_host_counties.py`. Both HTML pages are self-contained and open offline.
@@ -328,7 +327,7 @@ All result files are in `results/`. `figures/supp/` also holds regional close-up
 ├── figures/                  # Paper and supplement figures (PNG + PDF)
 │   ├── supp/                 # Supplementary map atlas
 │   └── interactive/          # Interactive HTML figures and their previews
-├── assets/                   # Fonts used in the figures (SIL Open Font Licence) and the drawing at the top of this page
+├── assets/                   # Fonts used in the figures (SIL Open Font Licence) and the drawing at the top of this page (`concept.png`; schematic, not to scale)
 ├── requirements.txt
 ├── CHANGELOG.md              # What changed between versions of the paper, and every correction to the code
 └── LICENSE

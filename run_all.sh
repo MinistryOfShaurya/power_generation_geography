@@ -64,7 +64,6 @@ python 14_supplement_figures.py
 python 05d_figures_demand_hosts.py
 python 05g_figures_host_evolution.py
 
-step "Front-page figures (the county map reads the 05c county table)"
-python 08a_concept_diagram.py
+step "Interactive figures (the county map reads the 05c county table)"
 python 08b_interactive_figures.py
 echo; echo "Done. Tables in results/, figures in figures/."
