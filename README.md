@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/concept.png" alt="Cities, generating capacity moving away from them along a lengthening transmission line, a tape measure comparing the distance then and now, and households beside the plants carrying the energy burden" width="760">
+  <img src="assets/concept.png" alt="Cities, generating capacity moving away from them along a lengthening transmission line, a tape measure comparing the distance then and now, and the households of the counties that host the plants, whose electricity bills are no lower than elsewhere" width="760">
 </p>
 
 <p align="center"><em>Replication code and data for measuring how far US generating capacity sits from cities and their residents, every decade from 1950 to 2025.</em></p>

@@ -1,7 +1,7 @@
 """08a_concept_diagram.py -- the line drawing at the top of the repository front page.
 
 Cities on the left; generating capacity moving away from them along a lengthening transmission line; a tape measure
-comparing the distance then and now; households beside the plants carrying the energy burden. Schematic: not to scale.
+comparing the distance then and now; the households of the counties that host the plants. Schematic: not to scale.
 
 The drawing is built once as a list of shapes (hand-drawn wobble included) and rendered twice:
   assets/concept.png            -- for the README (matplotlib)
@@ -162,7 +162,7 @@ def concept_primitives(with_map=True):
     # labels
     text(3, 83, 'Cities', 'Labels', 12, 34, CITY)
     text(97, 84, 'Generation sprawl', 'Labels', 12, 32, SPRAWL, ha='center')
-    text(153, 20.5, 'Energy burden', 'Labels', 12, 30, BURDEN, ha='right')
+    text(153, 20.5, 'Host counties', 'Labels', 12, 30, BURDEN, ha='right')
     return S
 
 
