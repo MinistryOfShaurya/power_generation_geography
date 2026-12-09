@@ -20,7 +20,7 @@ fig22_cdf_capacity_population.png,Figure 4,14_supplement_figures.py,main text,aa
 fig23_plants_vs_people.png,Figure 7,14_supplement_figures.py,main text,c09b20f356cd39abe23cc3a8299a1eabdfa371f75ef0dff85ef9a68db8f982c0,0,0,unreviewed,,,,,
 fig24_preopening_income.png,Figure S39,14_supplement_figures.py,supplement,34f55488a19c181be534db3c284cf258ef01b1bf957df32f09938f389fdc6bde,1,2,unreviewed,,,,,
 fig25_within_ua_datacentres.png,Figure S38,14_supplement_figures.py,supplement,f545e0726838e2756e2a273a8a0a919afc8d7b90ef9c72d0f17461f9c566c53c,0,0,unreviewed,,,,,
-fig26_new_capacity_by_distance.png,Figure 2,07_figures.py,main text,14093986811ac8d2edbce86c1ae07f1b778c08fe0a7dd217ad9a464428613682,0,0,unreviewed,,,,,
+fig26_new_capacity_by_distance.png,Figure 2,07_figures.py,main text,030b7e933369cc593f56b16b43ac4a46c295e5eccd66ce0870bc08206d252316,0,0,unreviewed,,,,,
 fig27_distance_to_demand.png,Figure 10,05d_figures_demand_hosts.py,main text,d5671a2c8f0949b8ca38c65733e7de4ff776aba9f11b20d51a2dcb108e7953d3,1,2,unreviewed,,,,,
 fig28_host_counties.png,Figure 13,05d_figures_demand_hosts.py,main text,a03db4508390d382803c1911524fe6c3b62237142aa3ad847a791bdb5bb345b3,1,4,unreviewed,,,,,
 fig29_supply_demand_separation.png,Figure 11,07_figures.py,main text,2fb64f02a093e38c4506baf15e7c3bc346af67c70ad97729d66f2fab8ef21c6d,0,3,unreviewed,,,,,
