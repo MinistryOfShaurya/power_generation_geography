@@ -1,0 +1,50 @@
+file,paper_figure,script,result_tables,processed_inputs,caption_in
+fig01_fleet_maps.png,Figure S11,07_figures.py,c1_capacity_weighted_metrics.csv,generators.parquet; state boundaries and urban areas (basemap),supplement
+fig02_distance_to_urban_by_fuel.png,Figure 3,07_figures.py,c1_capacity_weighted_metrics.csv; c1_generation_weighted_series.csv; c1_change_intervals.csv,,main text
+fig03_three_distance_views.png,Figure 8,07_figures.py,c1_capacity_weighted_metrics.csv; c1_people_to_plants.csv,,main text
+fig04_capacity_share_bands.png,Figure S22,07_figures.py,c1_capacity_weighted_metrics.csv,,supplement
+fig05_vintage_heatmap.png,Figure S23,07_figures.py,c1_capacity_weighted_metrics.csv,,supplement
+fig06_queue_vs_fleet.png,Figure 12,07_figures.py,c1_queue_decomposition.csv,,main text
+fig07_queue_maps.png,Figure S30,07_figures.py,,lbnl_queue_county.gpkg; state boundaries and urban areas (basemap),supplement
+fig08_datacentre_map.png,Figure S24,07_figures.py,,data_centers.gpkg; generators.parquet; retired_coal_sites.gpkg; substations_hv.gpkg; state boundaries and urban areas (basemap),supplement
+fig09_datacentre_ecdf.png,Figure S41,07_figures.py,c2_datacenter_features.csv; c2_datacenter_distance_summary.csv,tract_acs2023.csv; substations_hv.gpkg; retired_coal_sites.gpkg; generators.parquet,supplement
+fig10_datacentre_matched.png,Figure S28,07_figures.py,c2_matched_by_density_decile.csv,,supplement
+fig15_survivorship.png,Figure S32,07_figures.py,validation_capacity_vs_eia.csv,,supplement
+fig16_sensitivity.png,Figure S33,07_figures.py,validation_sensitivity.csv,,supplement
+fig17_generation_weighted.png,Figure S21,07_figures.py,c1_generation_weighted_metrics.csv; c1_capacity_weighted_metrics.csv,,supplement
+fig18_pa_cases.png,Figure S29,07_figures.py,c2_colocation_case_features.csv,data_centers.gpkg; transmission_lines.gpkg; state boundaries and urban areas (basemap),supplement
+fig19_decomposition.png,Figure 5,07_figures.py,c1_decomposition.csv; c1_counterfactual_series.csv,,main text
+fig20_historical_geography.png,Figure 9,07_figures.py,c1_historical_geography.csv; c1_same_year_footprints.csv,,main text
+fig21_relative_shift.png,Figure 6,14_supplement_figures.py,c1_relative_shift.csv,,main text
+fig22_cdf_capacity_population.png,Figure 4,14_supplement_figures.py,,generators.parquet; plant_geometry_metrics.parquet; county_pop_1950_2020.csv; urban_areas_2020.gpkg; data_raw/census/CenPop2020_Mean_CO.txt,main text
+fig23_plants_vs_people.png,Figure 7,14_supplement_figures.py,c1_plants_vs_people.csv,,main text
+fig24_preopening_income.png,Figure S39,14_supplement_figures.py,c3_preopening_income.csv; c3_preopening_income_county_events.csv,,supplement
+fig25_within_ua_datacentres.png,Figure S38,14_supplement_figures.py,c2_within_ua.csv,,supplement
+fig26_new_capacity_by_distance.png,Figure 2,07_figures.py,,generators.parquet; plant_geometry_metrics.parquet,main text
+fig27_distance_to_demand.png,Figure 10,05d_figures_demand_hosts.py,c1_demand_weighted_metrics.csv; validation_demand_zone_detail.csv; validation_demand_zone_loads.csv,,main text
+fig28_host_counties.png,Figure 13,05d_figures_demand_hosts.py,c3_capacity_concentration.csv; c3_host_county_profile_2020.csv; c3_host_costs_by_table_group.csv; c3_host_costs_specifications.csv,,main text
+fig29_supply_demand_separation.png,Figure 11,07_figures.py,c1_generation_weighted_series.csv; c1_supply_demand_distance.csv; c1_supply_demand_by_region.csv; c1_haul_averaged_factors.csv,,main text
+fig30_footprint_sensitivity.png,Figure S37,07_figures.py,c1_same_year_footprints.csv,,supplement
+fig31_host_evolution.png,Figure 14,05g_figures_host_evolution.py,c3_host_evolution.csv; c3_host_fuel_mix.csv; c3_host_persistence.csv,,main text
+fig32_host_income.png,Figure S40,05g_figures_host_evolution.py,c3_host_income_by_year.csv,,supplement
+supp/S01_decades_coal.png,Figure S12,14_supplement_figures.py,c1_capacity_weighted_metrics.csv,generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S02_decades_gas.png,Figure S13,14_supplement_figures.py,c1_capacity_weighted_metrics.csv,generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S03_decades_nuclear.png,Figure S14,14_supplement_figures.py,c1_capacity_weighted_metrics.csv,generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S04_decades_hydro.png,Figure S15,14_supplement_figures.py,c1_capacity_weighted_metrics.csv,generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S05_decades_wind.png,Figure S16,14_supplement_figures.py,c1_capacity_weighted_metrics.csv,generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S06_decades_solar.png,Figure S17,14_supplement_figures.py,c1_capacity_weighted_metrics.csv,generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S07_closeup_NE_corridor.png,not in the paper,14_supplement_figures.py,,generators.parquet; state boundaries and urban areas (basemap),figures/supp/captions.json
+supp/S08_closeup_Chicago_OhioValley.png,not in the paper,14_supplement_figures.py,,generators.parquet; state boundaries and urban areas (basemap),figures/supp/captions.json
+supp/S09_closeup_Texas.png,not in the paper,14_supplement_figures.py,,generators.parquet; state boundaries and urban areas (basemap),figures/supp/captions.json
+supp/S10_closeup_California.png,not in the paper,14_supplement_figures.py,,generators.parquet; state boundaries and urban areas (basemap),figures/supp/captions.json
+supp/S11_closeup_Plains_wind.png,not in the paper,14_supplement_figures.py,,generators.parquet; state boundaries and urban areas (basemap),figures/supp/captions.json
+supp/S12_closeup_Southeast_solar.png,not in the paper,14_supplement_figures.py,,generators.parquet; state boundaries and urban areas (basemap),figures/supp/captions.json
+supp/S13_closeup_Pennsylvania.png,not in the paper,14_supplement_figures.py,,generators.parquet; state boundaries and urban areas (basemap),figures/supp/captions.json
+supp/S14_distance_bands.png,Figure S18,14_supplement_figures.py,,generators.parquet; plant_geometry_metrics.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S15_fleet2025_by_vintage.png,Figure S19,14_supplement_figures.py,,generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S16_preopening_income_map.png,Figure S31,14_supplement_figures.py,,preopening_income_plants.csv; plant_geometry_metrics.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S17_dc_NorthernVirginia.png,Figure S25,14_supplement_figures.py,c2_datacenter_features.csv,substations_hv.gpkg; transmission_lines.gpkg; tract_acs2023.csv; generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S18_dc_Phoenix.png,Figure S26,14_supplement_figures.py,c2_datacenter_features.csv,substations_hv.gpkg; transmission_lines.gpkg; tract_acs2023.csv; generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S19_dc_Dallas.png,Figure S27,14_supplement_figures.py,c2_datacenter_features.csv,substations_hv.gpkg; transmission_lines.gpkg; tract_acs2023.csv; generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S20_county_pop_change.png,Figure S20,14_supplement_figures.py,,counties_2020.gpkg; county_pop_1950_2020.csv; generators.parquet; state boundaries and urban areas (basemap),supplement; figures/supp/captions.json
+supp/S21_zone_trends_pjm.png,Figure S34,05d_figures_demand_hosts.py,validation_demand_zone_trends_detail.csv; validation_demand_zone_trends.csv,,supplement; figures/supp/captions.json

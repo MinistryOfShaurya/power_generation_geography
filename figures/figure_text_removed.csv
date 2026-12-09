@@ -1,0 +1,52 @@
+figure,kind,text
+S15_fleet2025_by_vintage,title,Operating fleet 2025 by commissioning decade
+S21_zone_trends_pjm,title,"Change in PJM zone loads, 2015–2023"
+fig01_fleet_maps,note,"Grey fill: 2020 urban areas ≥50,000 people. Source: EIA-860 (2025 final, 2013–2024, 860A/B 1990–2000); Census 2020 urban areas. Albers Equal Area (EPSG:5070)."
+fig02_distance_to_urban_by_fuel,note,"Change 1970–2025 with 95% interval (plants resampled): all capacity +11.6 km (8.8 to 14.2); excluding hydro +16.7 km (14.3 to 19.1). Distance is 0 for plants inside an urban area. Fixed 2020 urban-area geography. Hollow markers: 1950, when the reconstructed fleet is least complete."
+fig02_distance_to_urban_by_fuel,title,a  Whole fleet
+fig02_distance_to_urban_by_fuel,title,b  By fuel (fleets >1 GW)
+fig03_three_distance_views,title,a  Neighbours per MW
+fig03_three_distance_views,title,b  Person to nearest plant
+fig03_three_distance_views,title,c  Person to 1 GW of capacity
+fig04_capacity_share_bands,title,a  All capacity
+fig04_capacity_share_bands,title,b  Excluding hydro
+fig05_vintage_heatmap,title,New capacity by decade online: capacity-weighted distance to nearest urban area (cells with <0.5 GW blank)
+fig07_queue_maps,note,"Symbols at county population-weighted centroids (queue data have no project coordinates). Source: LBNL Queued Up (2026 ed., data to end-2025)."
+fig08_datacentre_map,note,Sources: OpenStreetMap (via Overpass) + Wikidata data-centre features; HIFLD-derived substations (2022 vintage); EIA-860 2025. Albers Equal Area.
+fig08_datacentre_map,title,"a  Data centres, generation and the high-voltage grid"
+fig09_datacentre_ecdf,title,a  To nearest ≥230 kV substation
+fig09_datacentre_ecdf,title,b  To nearest plant ≥100 MW
+fig09_datacentre_ecdf,title,c  To nearest retired coal site
+fig10_datacentre_matched,title,a  Distance to ≥230 kV substation
+fig10_datacentre_matched,title,b  Distance to plant ≥100 MW
+fig19_decomposition,title,a  Counterfactual series
+fig19_decomposition,title,b  Kitagawa decomposition
+fig20_historical_geography,title,a  To today's urban areas
+fig20_historical_geography,title,b  To each year's own urban land
+fig20_historical_geography,title,"c  To dense counties, same year"
+fig21_relative_shift,title,a  Capacity vs population
+fig21_relative_shift,title,b  Relative generation sprawl
+fig22_cdf_capacity_population,note,The 1970 population lay slightly farther from urban areas than the 2020 population. Population at county population-weighted centroids (CenPop 2020); counties inside an urban area have distance 0; the six counties created after 1970 carry no 1970 population.
+fig22_cdf_capacity_population,title,a  All capacity
+fig22_cdf_capacity_population,title,b  Excluding hydro
+fig24_preopening_income,note,"SAIPE income of the latest year before the plant’s first unit opened (the year before from 1998; sites with a unit before 1990 excluded); ring = counties 50–150 km from the plant with the same metro/non-metro RUCC class. Bars: 95% intervals, counties resampled. Periods with fewer than 15 plants or counties omitted."
+fig24_preopening_income,title,a  Income ratio before opening
+fig24_preopening_income,title,b  Poverty gap before opening
+fig27_distance_to_demand,note,"Relative sprawl: change since 1970 in the capacity-weighted distance to the nearest 2020 urban area (≥50,000) minus the change in the weighted mean distance of population or demand. Demand: state retail sales by class (EIA SEDS) shared to counties by population; industrial sales by manufacturing and mining employment (County Business Patterns). (b) Annual zone loads, 2019–2023 (Feng and You, MIT); dashed line 1:1; the points well above the line are the East Kentucky (EKPC) zone, whose counties are assigned to it whole."
+fig27_distance_to_demand,title,a  Relative sprawl by weighting variable
+fig27_distance_to_demand,title,b  Validation of the demand estimate
+fig28_host_counties,note,"(a) Ratio: county share of US operating capacity ÷ county share of US electricity demand. (c, d) Difference from counties generating less than half their own demand, same state and metro/non-metro status, household-weighted; bars show 95% intervals with standard errors clustered by state. Household electricity expenditure and income: DOE LEAD 2022. Demand: EIA SEDS with County Business Patterns. Net generation: EIA-923."
+fig28_host_counties,title,a  Capacity and population in surplus counties
+fig28_host_counties,title,"b  Generation and households, 2020"
+fig28_host_counties,title,c  Household electricity expenditure
+fig28_host_counties,title,"d  Electricity bill ÷ income, households ≤80% AMI"
+fig29_supply_demand_separation,title,a  Distance to today's urban areas
+fig29_supply_demand_separation,title,b  Least distance from plant to demand
+fig29_supply_demand_separation,title,c  By interconnection (electricity produced)
+fig30_footprint_sensitivity,title,a  Built-up urban land (HISDAC-US)
+fig30_footprint_sensitivity,title,b  Fixed 2020 references
+fig30_footprint_sensitivity,title,c  Built-up urban land by year
+fig31_host_evolution,title,a  Share of US total
+fig31_host_evolution,title,b  What they generate
+fig31_host_evolution,title,c  Persistence
+fig32_host_income,title,Income against comparable counties

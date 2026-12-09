@@ -1,0 +1,10 @@
+step,rule,links,applied,reviewed,accepted,rejected,unresolved
+im3_collapse,same name,13,13,0,0,0,0
+im3_collapse,same name; within 150 m,25,25,0,0,0,0
+im3_collapse,same operator,275,275,0,0,0,0
+im3_collapse,same operator; same name,169,169,0,0,0,0
+im3_collapse,same operator; same name; within 150 m,49,49,0,0,0,0
+im3_collapse,same operator; within 150 m,106,106,0,0,0,0
+im3_collapse,within 150 m,304,304,0,0,0,0
+im3_to_own,shared OSM id,1008,1008,0,0,0,0
+im3_to_own,within 150 m,2,2,0,0,0,0
