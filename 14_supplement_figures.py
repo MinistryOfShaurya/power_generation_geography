@@ -78,8 +78,8 @@ ax.legend(loc='lower left', fontsize=6.5, labelspacing=0.35); ax.set_title('a  C
 ax = axes[1]
 for grp, col, lab in [('all', INK, 'All fuels'), ('all_ex_hydro', ACCENT, 'Excluding hydro')]:
     s = R[(R.group == grp) & (R.year >= 1970)]; ax.plot(s.year, s.relative_shift_since_1970, color=col, marker='o', ms=3, lw=1.5, label=lab)
-ax.axhline(0, color=GREY, lw=0.7); ax.set_ylabel('Relative generation sprawl since 1970 (km)\n= Δ capacity distance − Δ population distance')
-ax.legend(loc='upper left', fontsize=6.8); ax.set_title('b  Relative generation sprawl', loc='left')
+ax.axhline(0, color=GREY, lw=0.7); ax.set_ylabel('Relative shift since 1970 (km)\n= Δ capacity distance − Δ population distance')
+ax.legend(loc='upper left', fontsize=6.8); ax.set_title('b  Relative shift', loc='left')
 ax.text(0.98, 0.075, '2025 uses the 2020 population', transform=ax.transAxes, ha='right', va='bottom', fontsize=6.3, color='#555')
 fig.tight_layout(); save(fig, 'fig21_relative_shift')
 

@@ -33,8 +33,8 @@ for w, c, lab, lw in [('population', INK, 'Population', 2.0), ('demand, industry
     ax[0].annotate(f'{d.relative_shift_since_1970.iloc[-1]:.1f}', (d.year.iloc[-1], d.relative_shift_since_1970.iloc[-1]),
                    xytext=(4, 0), textcoords='offset points', va='center', fontsize=7, color=c)
 ax[0].axhline(0, color=GREY, lw=0.7); ax[0].set_xlim(1966, 2031); ax[0].set_xticks(range(1970, 2030, 10))
-ax[0].set_ylabel('Relative generation sprawl since 1970 (km)')
-ax[0].set_title('a  Relative sprawl by weighting variable', loc='left'); ax[0].legend(fontsize=7.5, loc='upper left')
+ax[0].set_ylabel('Relative shift since 1970 (km)')
+ax[0].set_title('a  Relative shift by weighting variable', loc='left'); ax[0].legend(fontsize=7.5, loc='upper left')
 for iso, c in ISO_COL.items():
     d = Z[Z.iso == iso]
     ax[1].scatter(d.total_rep / 1000, d.total_jobs / 1000, s=14, color=c, alpha=0.8, linewidths=0.3, edgecolors='white', label=iso)
@@ -49,7 +49,7 @@ ax[1].text(0.97, 0.04, f'{int(v.zone_years)} zone-years\nr (log) = {v.log_corr:.
            transform=ax[1].transAxes, ha='right', va='bottom', fontsize=7.2, color='#333')
 ax[1].set_title('b  Validation of the demand estimate', loc='left'); ax[1].legend(fontsize=7.2, loc='upper left', handletextpad=0.2)
 fig.tight_layout()
-fig.text(0.01, -0.15, 'Relative sprawl: change since 1970 in the capacity-weighted distance to the nearest 2020 urban area (≥50,000) minus the change in the\n'
+fig.text(0.01, -0.15, 'Relative shift: change since 1970 in the capacity-weighted distance to the nearest 2020 urban area (≥50,000) minus the change in the\n'
          'weighted mean distance of population or demand. Demand: state retail sales by class (EIA SEDS) shared to counties by population; industrial sales\n'
          'by manufacturing and mining employment (County Business Patterns). (b) Annual zone loads, 2019–2023 (Feng and You, MIT); dashed line 1:1;\n'
          'the points well above the line are the East Kentucky (EKPC) zone, whose counties are assigned to it whole.',
